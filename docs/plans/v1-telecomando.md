@@ -99,7 +99,7 @@ Regole per tutti i task:
   - AC1: QUANDO l'interfaccia chiama un metodo di `TvApi` IL SISTEMA DEVE invocare il comando e gli argomenti scritti in `contract/commands.json` → verifica: unit `ponte: ogni metodo chiama il suo comando`
   - AC2: QUANDO arriva un evento di `contract/events.json` IL SISTEMA DEVE consegnarlo agli iscritti fino alla disiscrizione → verifica: unit `ponte: consegna gli eventi agli iscritti`
   - AC3: SE un comando fallisce IL SISTEMA DEVE rifiutare con il `TvError` del contratto → verifica: unit `ponte: errori nel formato del contratto`
-- [ ] T10 — Tasti, gesti e icone | tipo: ui | file: src/ui/keys/, src/ui/icons/, src/dev/pages/tasti.tsx, e2e/tasti.spec.ts | dipende da: -
+- [x] T10 — Tasti, gesti e icone | tipo: ui | file: src/ui/keys/, src/ui/icons/, src/dev/pages/tasti.tsx, e2e/tasti.spec.ts | dipende da: -
   - AC1: MENTRE si tiene premuto un tasto con ripetizione IL SISTEMA DEVE ripetere il comando ogni 120 ms dopo 400 ms e fermarsi al rilascio → verifica: unit `tasto: ripete finché è premuto`
   - AC2: QUANDO si tiene premuto un elemento per 500 ms IL SISTEMA DEVE chiamare l'azione lunga e non quella breve → verifica: unit `pressione lunga: esclude il tocco`
   - AC3: QUANDO la pagina dei tasti si apre a 412×915 e a 360×740 IL SISTEMA DEVE mostrare bersagli di almeno 48 px senza scorrimento orizzontale → verifica: e2e `tasti: misure dei bersagli`

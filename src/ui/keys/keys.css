@@ -1,0 +1,60 @@
+/* Keys of the "telecomando" artboard (design/style.css, "minimal" block). */
+.key {
+  min-width: 48px;
+  min-height: 48px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: var(--tasto);
+  color: var(--testo);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease-out, background-color 90ms ease-out;
+}
+.key:focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }
+.key:active { transform: scale(0.96); background: var(--tasto-alto); }
+.key:disabled { opacity: 0.32; cursor: default; }
+
+.key--tasto {
+  height: 88px;
+  border-radius: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.key--on, .key--on:active { background: var(--testo); color: var(--profondo); }
+
+.key--primario, .key--secondario {
+  width: 100%;
+  height: 64px;
+  border-radius: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.key--primario { background: var(--primario); color: var(--su-primario); }
+.key--primario:active { background: var(--testo-2); }
+
+.key--tondo {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key, .key:active { transition: none; transform: none; }
+}
