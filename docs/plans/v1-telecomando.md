@@ -123,7 +123,7 @@ Regole per tutti i task:
   - Artboard: `ricerca`, `tv-trovate`, `nessuna-tv`, `ip-manuale`, `ip-errore`, `attesa-conferma`, `rifiutato`. Il tastierino disegnato in `ip-manuale` è quello del telefono: campo con `inputmode="decimal"`.
   - screenshot toccati: nessuno
   - Lo stato `connecting` durante l'abbinamento mostra la schermata `ricerca` con il nome della TV scelta.
-- [ ] T13 — Schermata Telecomando | tipo: ui | file: src/screens/remote/, e2e/telecomando.spec.ts, src/dev/pages/telecomando.tsx | dipende da: T1, T10, T11
+- [x] T13 — Schermata Telecomando | tipo: ui | file: src/screens/remote/, e2e/telecomando.spec.ts, src/dev/pages/telecomando.tsx | dipende da: T1, T10, T11
   - AC1: QUANDO si toccano frecce, OK, Indietro e Home IL SISTEMA DEVE inviare il tasto corrispondente → verifica: unit `telecomando: tasti di navigazione`
   - AC2: QUANDO si tocca Impostazioni della TV IL SISTEMA DEVE inviare il tasto `MENU` → verifica: unit `telecomando: apre le impostazioni della tv`
   - AC3: QUANDO cambiano volume o muto IL SISTEMA DEVE mostrare il valore nuovo e lo stato di Muto → verifica: unit `telecomando: mostra volume e muto`
