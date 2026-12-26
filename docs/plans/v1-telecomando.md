@@ -95,7 +95,7 @@ Regole per tutti i task:
   - AC10: QUANDO un'accensione riesce IL SISTEMA DEVE salvarla come provata e ritrovarla al riavvio → verifica: test `store_keeps_wake_proven`
   - È la stessa TV se coincide un MAC, oppure, quando i MAC mancano, se coincide l'impronta del certificato. Un nuovo abbinamento non usa chiave e impronta salvate: le sostituisce solo se riesce.
   - Il nome viene dalla ricerca; con l'indirizzo a mano vale il modello, e se manca `TV LG`. Cercare un'altra TV non cancella niente finché un nuovo abbinamento non riesce.
-- [ ] T9 — Adattatore dell'interfaccia verso Tauri | tipo: form | file: src/tv/tauri.ts, src/tv/tauri.test.ts | dipende da: T1
+- [x] T9 — Adattatore dell'interfaccia verso Tauri | tipo: form | file: src/tv/tauri.ts, src/tv/tauri.test.ts | dipende da: T1
   - AC1: QUANDO l'interfaccia chiama un metodo di `TvApi` IL SISTEMA DEVE invocare il comando e gli argomenti scritti in `contract/commands.json` → verifica: unit `ponte: ogni metodo chiama il suo comando`
   - AC2: QUANDO arriva un evento di `contract/events.json` IL SISTEMA DEVE consegnarlo agli iscritti fino alla disiscrizione → verifica: unit `ponte: consegna gli eventi agli iscritti`
   - AC3: SE un comando fallisce IL SISTEMA DEVE rifiutare con il `TvError` del contratto → verifica: unit `ponte: errori nel formato del contratto`
