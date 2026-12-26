@@ -3729,8 +3729,15 @@ dependencies = [
 name = "webos"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
+ "ring",
+ "rustls",
  "serde",
  "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "webos-sim",
 ]
 
 [[package]]

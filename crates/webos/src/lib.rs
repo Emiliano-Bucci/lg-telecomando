@@ -2,7 +2,13 @@
 
 use std::net::Ipv4Addr;
 
+pub mod connection;
+mod manifest;
 pub mod model;
+
+pub use connection::{
+    certificate_fingerprint, connect, CancelToken, Client, ConnectOptions, Error, Session, Timeouts,
+};
 
 /// Addresses to try, in order: TLS first, then the plain fallback of older TVs.
 pub fn endpoints(ip: Ipv4Addr) -> [String; 2] {

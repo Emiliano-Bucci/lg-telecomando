@@ -34,7 +34,7 @@ Regole per tutti i task:
   - AC7: QUANDO si imposta un guasto IL SISTEMA DEVE riprodurlo: silenzio su una richiesta, chiusura del socket principale, chiusura del solo socket dei tasti, risposte fuori ordine → verifica: test `sim_reproduces_faults`
   - Altre opzioni: manifest firmato rifiutato, chiave non più valida, certificato diverso dopo un riavvio, chiusura su `getChannelList`, liste vuote, campi mancanti, icona oltre il limite, icona con redirect a un altro host. Porte sempre assegnate dal sistema.
   - Una crate di soli test (`publish = false`), dipendenza `dev` delle altre. I task che la usano possono aggiungere opzioni: hanno `crates/webos-sim/` nel loro `file:`.
-- [ ] T3 — Connessione, registrazione e richieste | tipo: device | file: crates/webos/src/, crates/webos/tests/connection.rs, crates/webos/Cargo.toml, Cargo.lock, crates/webos-sim/ | dipende da: T1, T2
+- [x] T3 — Connessione, registrazione e richieste | tipo: device | file: crates/webos/src/, crates/webos/tests/connection.rs, crates/webos/Cargo.toml, Cargo.lock, crates/webos-sim/ | dipende da: T1, T2
   - AC1: QUANDO la TV accetta wss IL SISTEMA DEVE collegarsi con il suo certificato autofirmato → verifica: test `connects_over_self_signed_tls`
   - AC2: SE wss non risponde e non c'è un'impronta salvata IL SISTEMA DEVE provare ws → verifica: test `falls_back_to_plain_ws`
   - AC3: SE wss non risponde e c'è un'impronta salvata IL SISTEMA DEVE restituire un errore senza collegarsi a ws → verifica: test `never_sends_key_in_clear_after_tls_pairing`
