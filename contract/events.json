@@ -1,0 +1,13 @@
+{
+  "state": {
+    "event": "tv-state",
+    "payload": "connected"
+  },
+  "audio": {
+    "event": "tv-audio",
+    "payload": {
+      "volume": 12,
+      "muted": false
+    }
+  }
+}

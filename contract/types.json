@@ -1,0 +1,131 @@
+{
+  "ConnectionState": [
+    "unpaired",
+    "searching",
+    "awaiting_confirmation",
+    "refused",
+    "connecting",
+    "connected",
+    "reconnecting",
+    "off",
+    "waking",
+    "unreachable"
+  ],
+  "TvInfo": [
+    {
+      "name": "TV salotto",
+      "address": "192.168.1.42",
+      "model": "OLED55C24LA",
+      "mac": "a8:23:fe:12:34:56",
+      "wakeProven": true
+    },
+    {
+      "name": "TV LG",
+      "address": "192.168.1.57",
+      "model": null,
+      "mac": null,
+      "wakeProven": false
+    }
+  ],
+  "TvApp": [
+    {
+      "id": "netflix",
+      "title": "Netflix",
+      "icon": "data:image/png;base64,iVBORw0KGgo="
+    },
+    {
+      "id": "com.webos.app.livetv",
+      "title": "Live TV",
+      "icon": null
+    }
+  ],
+  "Channel": [
+    {
+      "id": "1_7_1_0_0_0",
+      "number": "1",
+      "name": "Rai 1"
+    },
+    {
+      "id": "1_7_501_0_0_0",
+      "number": "501",
+      "name": "Rai 1 HD"
+    }
+  ],
+  "TvInput": [
+    {
+      "id": "HDMI_1",
+      "label": "HDMI 1",
+      "device": "PlayStation 5",
+      "active": true
+    },
+    {
+      "id": "HDMI_3",
+      "label": "HDMI 3",
+      "device": null,
+      "active": false
+    }
+  ],
+  "AudioState": [
+    {
+      "volume": 12,
+      "muted": false
+    },
+    {
+      "volume": null,
+      "muted": true
+    }
+  ],
+  "Favorite": [
+    {
+      "kind": "app",
+      "id": "netflix",
+      "title": "Netflix",
+      "number": null,
+      "icon": "data:image/png;base64,iVBORw0KGgo="
+    },
+    {
+      "kind": "channel",
+      "id": "1_7_1_0_0_0",
+      "title": "Rai 1",
+      "number": "1",
+      "icon": null
+    },
+    {
+      "kind": "input",
+      "id": "HDMI_1",
+      "title": "HDMI 1",
+      "number": null,
+      "icon": null
+    }
+  ],
+  "TvError": [
+    {
+      "code": "unreachable",
+      "message": "La TV non risponde."
+    },
+    {
+      "code": "command_failed",
+      "message": "La TV non ha aperto DAZN."
+    }
+  ],
+  "Key": [
+    "UP",
+    "DOWN",
+    "LEFT",
+    "RIGHT",
+    "ENTER",
+    "BACK",
+    "HOME",
+    "MENU",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9"
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "discover": {
+    "command": "discover",
+    "args": {},
+    "response": [
+      {
+        "name": "TV salotto",
+        "address": "192.168.1.42",
+        "model": "OLED55C24LA",
+        "mac": null,
+        "wakeProven": false
+      },
+      {
+        "name": "LG camera",
+        "address": "192.168.1.57",
+        "model": null,
+        "mac": null,
+        "wakeProven": false
+      }
+    ]
+  },
+  "pairWith": {
+    "command": "pair_with",
+    "args": {
+      "address": "192.168.1.42",
+      "name": "TV salotto"
+    },
+    "response": {
+      "name": "TV salotto",
+      "address": "192.168.1.42",
+      "model": "OLED55C24LA",
+      "mac": "a8:23:fe:12:34:56",
+      "wakeProven": false
+    }
+  },
+  "cancelPairing": {
+    "command": "cancel_pairing",
+    "args": {},
+    "response": null
+  },
+  "forget": {
+    "command": "forget",
+    "args": {},
+    "response": null
+  },
+  "key": {
+    "command": "key",
+    "args": {
+      "key": "ENTER"
+    },
+    "response": null
+  },
+  "volumeUp": {
+    "command": "volume_up",
+    "args": {},
+    "response": null
+  },
+  "volumeDown": {
+    "command": "volume_down",
+    "args": {},
+    "response": null
+  },
+  "setMute": {
+    "command": "set_mute",
+    "args": {
+      "muted": true
+    },
+    "response": null
+  },
+  "channelUp": {
+    "command": "channel_up",
+    "args": {},
+    "response": null
+  },
+  "channelDown": {
+    "command": "channel_down",
+    "args": {},
+    "response": null
+  },
+  "listApps": {
+    "command": "list_apps",
+    "args": {},
+    "response": [
+      {
+        "id": "netflix",
+        "title": "Netflix",
+        "icon": "data:image/png;base64,iVBORw0KGgo="
+      },
+      {
+        "id": "youtube.leanback.v4",
+        "title": "YouTube",
+        "icon": null
+      }
+    ]
+  },
+  "launchApp": {
+    "command": "launch_app",
+    "args": {
+      "id": "netflix"
+    },
+    "response": null
+  },
+  "listChannels": {
+    "command": "list_channels",
+    "args": {},
+    "response": [
+      {
+        "id": "1_7_1_0_0_0",
+        "number": "1",
+        "name": "Rai 1"
+      },
+      {
+        "id": "1_7_5_0_0_0",
+        "number": "5",
+        "name": "Canale 5"
+      }
+    ]
+  },
+  "openChannel": {
+    "command": "open_channel",
+    "args": {
+      "id": "1_7_1_0_0_0"
+    },
+    "response": null
+  },
+  "listInputs": {
+    "command": "list_inputs",
+    "args": {},
+    "response": [
+      {
+        "id": "HDMI_1",
+        "label": "HDMI 1",
+        "device": "PlayStation 5",
+        "active": true
+      },
+      {
+        "id": "HDMI_2",
+        "label": "HDMI 2",
+        "device": "Decoder",
+        "active": false
+      }
+    ]
+  },
+  "switchInput": {
+    "command": "switch_input",
+    "args": {
+      "id": "HDMI_2"
+    },
+    "response": null
+  },
+  "powerOff": {
+    "command": "power_off",
+    "args": {},
+    "response": null
+  },
+  "powerOn": {
+    "command": "power_on",
+    "args": {},
+    "response": null
+  },
+  "cancelWake": {
+    "command": "cancel_wake",
+    "args": {},
+    "response": null
+  },
+  "info": {
+    "command": "info",
+    "args": {},
+    "response": {
+      "name": "TV salotto",
+      "address": "192.168.1.42",
+      "model": "OLED55C24LA",
+      "mac": "a8:23:fe:12:34:56",
+      "wakeProven": true
+    }
+  },
+  "loadFavorites": {
+    "command": "load_favorites",
+    "args": {},
+    "response": [
+      {
+        "kind": "app",
+        "id": "netflix",
+        "title": "Netflix",
+        "number": null,
+        "icon": "data:image/png;base64,iVBORw0KGgo="
+      },
+      {
+        "kind": "channel",
+        "id": "1_7_1_0_0_0",
+        "title": "Rai 1",
+        "number": "1",
+        "icon": null
+      }
+    ]
+  },
+  "saveFavorites": {
+    "command": "save_favorites",
+    "args": {
+      "favorites": [
+        {
+          "kind": "input",
+          "id": "HDMI_1",
+          "title": "HDMI 1",
+          "number": null,
+          "icon": null
+        }
+      ]
+    },
+    "response": null
+  },
+  "resume": {
+    "command": "resume",
+    "args": {},
+    "response": null
+  }
+}
