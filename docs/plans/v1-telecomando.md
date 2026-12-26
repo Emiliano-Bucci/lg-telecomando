@@ -24,7 +24,7 @@ Regole per tutti i task:
   - `loadFavorites` restituisce `null` quando i preferiti non sono mai stati salvati, `[]` quando l'utente li ha tolti tutti.
   - La TV finta (`src/tv/fake.ts`) ha i dati degli artboard, si crea abbinata o non abbinata e in ogni stato, e serve ai test e alla build `simulata`.
   - screenshot toccati: nessuno
-- [ ] T2 — TV simulata per i test Rust | tipo: device | file: crates/webos-sim/, Cargo.toml, Cargo.lock | dipende da: - | dopo: T1
+- [x] T2 — TV simulata per i test Rust | tipo: device | file: crates/webos-sim/, Cargo.toml, Cargo.lock | dipende da: - | dopo: T1
   - AC1: QUANDO un client si registra senza chiave e la richiesta viene accettata IL SISTEMA DEVE rispondere prima `PROMPT` e poi `registered` con una chiave → verifica: test `sim_pairs_after_prompt`
   - AC2: QUANDO la simulazione è impostata su rifiuto IL SISTEMA DEVE rispondere `403 cancelled` → verifica: test `sim_refuses_pairing`
   - AC3: QUANDO un client apre il socket dei tasti e invia un tasto IL SISTEMA DEVE registrare il nome del tasto → verifica: test `sim_records_buttons`

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/webos", "src-tauri"]
+members = ["crates/webos", "crates/webos-sim", "src-tauri"]
 resolver = "2"
 
 [profile.release]
