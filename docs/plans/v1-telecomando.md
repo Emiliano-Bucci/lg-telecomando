@@ -232,7 +232,7 @@ Regole per tutti i task:
 
 ## Autorizzazioni
 - commit su branch: sì
-- push branch: no
+- push branch claude/v1-telecomando: sì
 - PR/merge/release: chiedi a fine piano
 
 ## Domande aperte

@@ -62,7 +62,8 @@
       "main"
     ],
     "workPrefix": "claude/",
-    "push": false
+    "push": true,
+    "remote": "origin"
   },
   "commit": {
     "language": "en",
