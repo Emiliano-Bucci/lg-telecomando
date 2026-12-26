@@ -154,7 +154,7 @@ Regole per tutti i task:
   - Artboard: `riconnessione`, `tv-spenta`, `accensione`, `non-raggiungibile`.
   - screenshot toccati: nessuno
   - Usa `Header` e `Remote` del Telecomando, senza copiarli.
-- [ ] T16 — Regole dei preferiti | tipo: form | file: src/favorites/rules.ts, src/favorites/rules.test.ts | dipende da: T1
+- [x] T16 — Regole dei preferiti | tipo: form | file: src/favorites/rules.ts, src/favorites/rules.test.ts | dipende da: T1
   - AC1: QUANDO i preferiti non sono mai stati salvati IL SISTEMA DEVE proporre Netflix, Disney+, Prime Video, DAZN, YouTube, RaiPlay e HDMI 1 presi dagli elenchi della TV, in quest'ordine → verifica: unit `preferiti iniziali: ordine e id letti dalla tv`
   - AC2: SE una di quelle app non è sulla TV IL SISTEMA DEVE saltarla senza lasciare posti vuoti → verifica: unit `preferiti iniziali: salta le app assenti`
   - AC3: QUANDO i preferiti salvati sono un elenco vuoto IL SISTEMA DEVE lasciarlo vuoto → verifica: unit `preferiti: un elenco vuoto resta vuoto`
