@@ -51,6 +51,29 @@ let pendingSkips = 0
 let onBack: (() => void) | null = null
 let listening = false
 
+// Layers a screen opens on its own (an item sheet, the address form): the
+// phone's back closes the last one before any layer of `Nav`.
+const layers: { close: () => void }[] = []
+let requestSync: (() => void) | null = null
+
+/** While `open`, the phone's back calls `close` instead of leaving the screen. */
+export function useBackLayer(open: boolean, close: () => void): void {
+  const closeRef = useRef(close)
+  closeRef.current = close
+  useEffect(() => {
+    if (!open) return
+    const layer = { close: () => closeRef.current() }
+    layers.push(layer)
+    requestSync?.()
+    return () => {
+      const at = layers.indexOf(layer)
+      if (at < 0) return
+      layers.splice(at, 1)
+      requestSync?.()
+    }
+  }, [open])
+}
+
 function listen() {
   if (listening || typeof window === 'undefined') return
   listening = true
@@ -95,7 +118,7 @@ export function useNavigation(): Navigation {
     scheduled.current = true
     queueMicrotask(() => {
       scheduled.current = false
-      const delta = depth(current.current) - entries.current
+      const delta = depth(current.current) + layers.length - entries.current
       entries.current += delta
       if (delta > 0) {
         for (let i = 0; i < delta; i++) history.pushState({ telecomando: true }, '')
@@ -119,13 +142,19 @@ export function useNavigation(): Navigation {
     const handler = () => {
       // The browser has already left one of our entries.
       entries.current = Math.max(0, entries.current - 1)
-      apply(back(current.current))
+      const layer = layers.pop()
+      if (layer) layer.close()
+      else apply(back(current.current))
     }
     onBack = handler
+    requestSync = sync
+    // Layers opened by the children before this effect ran.
+    if (layers.length > 0) sync()
     return () => {
       if (onBack === handler) onBack = null
+      if (requestSync === sync) requestSync = null
     }
-  }, [apply])
+  }, [apply, sync])
 
   return useMemo(
     () => ({

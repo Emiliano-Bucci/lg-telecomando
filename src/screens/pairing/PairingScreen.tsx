@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useBackLayer } from '../../navigation'
 import type { ConnectionState, TvApi, TvError, TvInfo } from '../../tv/contract'
 import { isTvError } from '../../tv/contract'
 import { Icon } from '../../ui/icons'
@@ -129,6 +130,17 @@ export function PairingScreen({ tv, state, onPaired }: Props) {
     setNotice(null)
     setPhase({ kind: 'manual' })
   }
+
+  // One layer each: from the wait for an address typed by hand, back returns to the address.
+  const manualOrigin = 'from' in phase && phase.from === 'manual'
+  useBackLayer(phase.kind === 'manual' || manualOrigin, () => {
+    request.current++
+    setPhase({ kind: 'found' })
+  })
+  useBackLayer(phase.kind === 'pairing' || phase.kind === 'refused', () => {
+    if (phase.kind === 'pairing') cancel(phase.from)
+    else if (phase.kind === 'refused') back(phase.from)
+  })
 
   function connect() {
     const error = addressError(address)

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useBackLayer } from '../../navigation'
 import { MAX_FAVORITES, addFavorite, moveFavorite, removeFavorite } from '../../favorites/rules'
 import type { Favorite, TvApi } from '../../tv/contract'
 import { Toast } from '../../ui/feedback/Toast'
@@ -43,6 +44,7 @@ function dropIndex(drag: Drag, length: number): number {
 export function FavoritesEditor({ tv, favorites, onChange, onClose }: Props) {
   const [list, setList] = useState<Favorite[]>(favorites)
   const [adding, setAdding] = useState(false)
+  useBackLayer(adding, () => setAdding(false))
   const [failed, setFailed] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const [drag, setDrag] = useState<Drag | null>(null)

@@ -1,4 +1,5 @@
 import type { Favorite } from '../tv/contract'
+import { useBackLayer } from '../navigation'
 import { MAX_FAVORITES, isFavorite } from '../favorites/rules'
 import { Icon, type IconName } from '../ui/icons'
 import { ListRow } from '../ui/layout/ListRow'
@@ -32,6 +33,7 @@ function Voice({ icon, label, onClick }: { icon: IconName; label: string; onClic
 export function ItemSheet({ item, favorites, onAdd, onRemove, onEditFavorites, onOpen, onClose }: Props) {
   const already = isFavorite(favorites, item)
   const full = favorites.length >= MAX_FAVORITES
+  useBackLayer(true, onClose)
 
   function open() {
     // Closes once the TV has answered, either way: a failure is reported by the caller.
