@@ -7,8 +7,10 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode simulata",
+    "dev:tauri": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:simulata": "vite build --mode simulata --outDir dist-simulata",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",

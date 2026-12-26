@@ -1,0 +1,243 @@
+# Telecomando TV, versione 1
+
+App Android (Tauri 2, React, Rust) che comanda una TV LG webOS dal Wi-Fi di casa. Le schermate approvate sono in `design/index.html` (id dell'artboard citato nei task) con i token in `src/tokens.css`. Il protocollo è in `docs/protocollo-webos.md`.
+
+Regole per tutti i task:
+- I test usano una TV simulata o dati finti. Nessun test e nessun agente cerca o contatta una TV vera: solo `127.0.0.1`.
+- Gli id di app, canali e ingressi si leggono dalla TV, mai scritti nel codice.
+- Testi dell'interfaccia in italiano, uguali a quelli dell'artboard. Codice e commit in inglese.
+- Bersagli da toccare di almeno 48×48 px. Colori solo dai token. Carattere Geist, già incluso.
+- La barra di stato disegnata negli artboard (ora, Wi-Fi, batteria) è del telefono: non si costruisce.
+- I test nel browser girano sulla build `simulata` (`npm run build:simulata`): ogni schermata si prova da sola con una pagina in `src/dev/pages/`.
+- I test Rust stanno in `crates/<nome>/tests/` o in `src-tauri/tests/`, i test dell'interfaccia accanto al componente.
+
+## Task
+- [ ] T1 — Contratto tra Rust e interfaccia, con TV finta | tipo: form | file: src/tv/, crates/webos/src/model.rs, crates/webos/src/lib.rs, crates/webos/Cargo.toml, crates/webos/tests/contract.rs, contract/, Cargo.lock | dipende da: -
+  - AC1: QUANDO Rust legge e riscrive ogni file JSON di `contract/` IL SISTEMA DEVE produrre lo stesso JSON, con almeno un esempio per ogni tipo e per ogni stato → verifica: test `contract_fixtures_round_trip_in_rust`
+  - AC2: QUANDO l'interfaccia legge ogni file JSON di `contract/` IL SISTEMA DEVE accettarlo con i validatori a runtime di `src/tv/contract.ts` → verifica: unit `contratto: i file di esempio sono validi`
+  - AC3: SE un JSON ha un campo del tipo sbagliato o uno stato sconosciuto IL SISTEMA DEVE rifiutarlo → verifica: unit `contratto: rifiuta i valori sbagliati`
+  - AC4: QUANDO si chiama un comando sulla TV finta IL SISTEMA DEVE registrarlo e notificare agli iscritti il nuovo stato → verifica: unit `tv finta: registra i comandi e notifica lo stato`
+  - AC5: SE la TV finta è impostata per fallire un comando IL SISTEMA DEVE rifiutare la promessa con l'errore del contratto → verifica: unit `tv finta: un comando può fallire`
+  - Tipi: `ConnectionState` (`unpaired`, `searching`, `awaiting_confirmation`, `refused`, `connecting`, `connected`, `reconnecting`, `off`, `waking`, `unreachable`), `TvInfo` (nome, indirizzo, modello, MAC, `wakeProven`), `TvApp` (id, titolo, icona come data URL o assente), `Channel` (id, numero, nome), `TvInput` (id, etichetta, dispositivo collegato, in uso), `AudioState` (volume o assente, muto), `Favorite` (tipo `app`, `channel` o `input`, id, titolo, numero per i canali, icona come data URL per le app: così si vedono anche a TV spenta), `TvError` (codice e messaggio), `Key` (UP, DOWN, LEFT, RIGHT, ENTER, BACK, HOME, MENU, cifre).
+  - `TvApi`: discover, pairWith(indirizzo, nome facoltativo), cancelPairing, forget, key, volumeUp, volumeDown, setMute, channelUp, channelDown, listApps, launchApp, listChannels, openChannel, listInputs, switchInput, powerOff, powerOn, cancelWake, info, loadFavorites, saveFavorites, resume, subscribe(stato, audio).
+  - `contract/commands.json` fissa per ogni metodo il nome del comando Tauri, gli argomenti di esempio e la risposta di esempio; `contract/events.json` nome e contenuto degli eventi. Rust e interfaccia provano contro questi file.
+  - `loadFavorites` restituisce `null` quando i preferiti non sono mai stati salvati, `[]` quando l'utente li ha tolti tutti.
+  - La TV finta (`src/tv/fake.ts`) ha i dati degli artboard, si crea abbinata o non abbinata e in ogni stato, e serve ai test e alla build `simulata`.
+  - screenshot toccati: nessuno
+- [ ] T2 — TV simulata per i test Rust | tipo: device | file: crates/webos-sim/, Cargo.toml, Cargo.lock | dipende da: - | dopo: T1
+  - AC1: QUANDO un client si registra senza chiave e la richiesta viene accettata IL SISTEMA DEVE rispondere prima `PROMPT` e poi `registered` con una chiave → verifica: test `sim_pairs_after_prompt`
+  - AC2: QUANDO la simulazione è impostata su rifiuto IL SISTEMA DEVE rispondere `403 cancelled` → verifica: test `sim_refuses_pairing`
+  - AC3: QUANDO un client apre il socket dei tasti e invia un tasto IL SISTEMA DEVE registrare il nome del tasto → verifica: test `sim_records_buttons`
+  - AC4: QUANDO la simulazione parte in TLS IL SISTEMA DEVE presentare un certificato autofirmato su una porta libera di `127.0.0.1` → verifica: test `sim_serves_self_signed_tls`
+  - AC5: QUANDO un client chiede app, canali, ingressi, volume o dati della TV IL SISTEMA DEVE rispondere con gli elenchi configurati e servire le icone via HTTP → verifica: test `sim_serves_lists_and_icons`
+  - AC6: QUANDO la simulazione cambia il volume IL SISTEMA DEVE notificarlo agli iscritti nel formato scelto tra i due → verifica: test `sim_pushes_volume_in_both_formats`
+  - AC7: QUANDO si imposta un guasto IL SISTEMA DEVE riprodurlo: silenzio su una richiesta, chiusura del socket principale, chiusura del solo socket dei tasti, risposte fuori ordine → verifica: test `sim_reproduces_faults`
+  - Altre opzioni: manifest firmato rifiutato, chiave non più valida, certificato diverso dopo un riavvio, chiusura su `getChannelList`, liste vuote, campi mancanti, icona oltre il limite, icona con redirect a un altro host. Porte sempre assegnate dal sistema.
+  - Una crate di soli test (`publish = false`), dipendenza `dev` delle altre. I task che la usano possono aggiungere opzioni: hanno `crates/webos-sim/` nel loro `file:`.
+- [ ] T3 — Connessione, registrazione e richieste | tipo: device | file: crates/webos/src/, crates/webos/tests/connection.rs, crates/webos/Cargo.toml, Cargo.lock, crates/webos-sim/ | dipende da: T1, T2
+  - AC1: QUANDO la TV accetta wss IL SISTEMA DEVE collegarsi con il suo certificato autofirmato → verifica: test `connects_over_self_signed_tls`
+  - AC2: SE wss non risponde e non c'è un'impronta salvata IL SISTEMA DEVE provare ws → verifica: test `falls_back_to_plain_ws`
+  - AC3: SE wss non risponde e c'è un'impronta salvata IL SISTEMA DEVE restituire un errore senza collegarsi a ws → verifica: test `never_sends_key_in_clear_after_tls_pairing`
+  - AC4: QUANDO la TV mostra la richiesta IL SISTEMA DEVE segnalare l'attesa e, dopo l'accettazione, restituire la chiave → verifica: test `reports_prompt_then_returns_key`
+  - AC5: QUANDO si ricollega con una chiave salvata IL SISTEMA DEVE registrarsi senza una nuova richiesta → verifica: test `reuses_saved_key_without_prompt`
+  - AC6: SE la richiesta viene rifiutata o scade IL SISTEMA DEVE restituire l'errore di rifiuto → verifica: test `refused_pairing_is_an_error`
+  - AC7: SE la TV rifiuta il manifest firmato IL SISTEMA DEVE ritentare una volta senza firma → verifica: test `retries_without_signed_manifest`
+  - AC8: QUANDO due richieste sono in volo insieme IL SISTEMA DEVE consegnare a ognuna la risposta con il suo id → verifica: test `matches_responses_by_id`
+  - AC9: SE la TV non risponde entro il tempo massimo IL SISTEMA DEVE restituire un errore di tempo scaduto → verifica: test `request_times_out`
+  - AC10: SE l'impronta del certificato è diversa da quella salvata IL SISTEMA DEVE restituire l'errore di identità cambiata senza inviare la chiave → verifica: test `changed_certificate_is_rejected`
+  - AC11: QUANDO si annulla l'abbinamento IL SISTEMA DEVE chiudere il socket e non restituire nessuna chiave → verifica: test `cancelled_pairing_yields_no_key`
+  - Tempi configurabili: 3 s per la connessione, 5 s per una richiesta, 130 s per la conferma. Nei test si accorciano.
+  - TLS con rustls: niente OpenSSL, che complica la build Android. Nessun log con la chiave.
+- [ ] T4 — Comandi: tasti, volume, canali, ingressi, spegnimento | tipo: device | file: crates/webos/src/, crates/webos/tests/commands.rs, crates/webos-sim/ | dipende da: T3
+  - AC1: QUANDO si preme un tasto IL SISTEMA DEVE inviarlo sul socket dei tasti nel formato della TV → verifica: test `sends_buttons_on_pointer_socket`
+  - AC2: SE il socket dei tasti si è chiuso IL SISTEMA DEVE riaprirlo e inviare il tasto una volta sola → verifica: test `reopens_pointer_socket_once`
+  - AC3: QUANDO cambia il volume sulla TV IL SISTEMA DEVE notificare volume e muto in entrambi i formati di risposta → verifica: test `reads_both_volume_formats`
+  - AC4: QUANDO si chiedono volume, muto, canale su e canale giù IL SISTEMA DEVE inviare l'URI corrispondente → verifica: test `volume_and_channel_commands_use_their_uri`
+  - AC5: QUANDO si spegne la TV e la risposta non arriva IL SISTEMA DEVE considerare il comando riuscito → verifica: test `power_off_without_reply_succeeds`
+  - AC6: QUANDO si apre un'app, un canale o un ingresso IL SISTEMA DEVE inviare l'id ricevuto dalla TV → verifica: test `opens_targets_by_tv_id`
+- [ ] T5 — Elenchi e dati della TV | tipo: device | file: crates/webos/src/, crates/webos/tests/lists.rs, crates/webos/Cargo.toml, Cargo.lock, crates/webos-sim/ | dipende da: T1, T3 | dopo: T4
+  - AC1: QUANDO si leggono le app IL SISTEMA DEVE restituire id, titolo e icona scaricata dalla TV come data URL → verifica: test `lists_apps_with_icons`
+  - AC2: SE un'icona manca o non si scarica IL SISTEMA DEVE restituire l'app senza icona → verifica: test `app_without_icon_is_kept`
+  - AC3: QUANDO si leggono i canali IL SISTEMA DEVE restituirli in ordine di numero → verifica: test `lists_channels_sorted_by_number`
+  - AC4: SE la TV chiude il socket durante la lettura dei canali IL SISTEMA DEVE restituire un elenco vuoto e segnalare la caduta → verifica: test `channel_list_crash_yields_empty_list`
+  - AC5: QUANDO si leggono gli ingressi IL SISTEMA DEVE indicare quale è in uso in base all'app in primo piano → verifica: test `marks_input_in_use`
+  - AC6: QUANDO si leggono i dati della TV IL SISTEMA DEVE restituire modello e MAC, con i campi mancanti assenti → verifica: test `reads_model_and_macs`
+  - AC7: SE l'icona sta su un altro host, anche dopo un redirect, o supera 512 KB IL SISTEMA DEVE scartarla e tenere l'app → verifica: test `rejects_foreign_or_oversized_icons`
+  - Per le icone in https vale la stessa impronta della connessione.
+- [ ] T6 — Ricerca in rete e accensione | tipo: device | file: crates/webos/src/discovery.rs, crates/webos/src/wol.rs, crates/webos/src/lib.rs, crates/webos/tests/discovery.rs, crates/webos/Cargo.toml, Cargo.lock | dipende da: - | dopo: T1, T2, T3, T4, T5
+  - AC1: QUANDO una TV risponde alla ricerca IL SISTEMA DEVE restituirne nome e indirizzo una volta sola → verifica: test `discovery_deduplicates_tvs`
+  - AC2: SE nessuno risponde entro il tempo massimo IL SISTEMA DEVE restituire un elenco vuoto → verifica: test `discovery_times_out_empty`
+  - AC3: QUANDO si accende la TV IL SISTEMA DEVE inviare a ogni MAC il pacchetto con 6 byte `FF` e 16 ripetizioni → verifica: test `magic_packet_repeats_mac`
+  - AC4: SE un MAC non è valido IL SISTEMA DEVE restituire un errore senza inviare niente → verifica: test `invalid_mac_sends_nothing`
+  - Indirizzo di destinazione passato come parametro: nei test è `127.0.0.1`, mai la rete di casa. Il nome della TV si legge dal documento XML indicato in `LOCATION`; se manca, vale l'indirizzo.
+- [ ] T7 — Sessione che si ricollega da sola | tipo: device | file: crates/webos/src/session.rs, crates/webos/src/lib.rs, crates/webos/tests/session.rs, crates/webos-sim/ | dipende da: T1, T4, T5 | dopo: T6
+  - AC1: QUANDO la connessione cade IL SISTEMA DEVE passare a `reconnecting`, ricollegarsi con la chiave salvata e iscriversi di nuovo a volume e muto → verifica: test `session_reconnects_after_drop`
+  - AC2: QUANDO l'app torna in primo piano IL SISTEMA DEVE controllare la connessione e ricollegarsi senza aspettare la pausa tra i tentativi → verifica: test `session_resume_reconnects_now`
+  - AC3: SE la TV non risponde per 10 s IL SISTEMA DEVE passare a `off` quando il MAC è noto e a `unreachable` quando non lo è → verifica: test `session_gives_up_as_off_or_unreachable`
+  - AC4: QUANDO si chiede l'accensione IL SISTEMA DEVE passare a `waking`, poi a `connected` se la TV risponde entro 40 s, e segnare l'accensione come provata → verifica: test `session_wakes_then_connects`
+  - AC5: QUANDO si annulla l'accensione IL SISTEMA DEVE tornare a `off` → verifica: test `session_cancel_wake_returns_off`
+  - AC6: SE la TV non risponde entro 40 s dall'accensione IL SISTEMA DEVE passare a `unreachable` → verifica: test `session_wake_timeout`
+  - AC7: SE la chiave non è più valida IL SISTEMA DEVE passare a `unpaired` senza chiedere una nuova conferma da solo → verifica: test `session_invalid_key_unpairs`
+  - AC8: SE la TV ha un'identità diversa da quella salvata IL SISTEMA DEVE passare a `unreachable` senza cancellare i dati salvati → verifica: test `session_changed_identity_is_unreachable`
+  - AC9: SE arriva un comando MENTRE la sessione si ricollega IL SISTEMA DEVE rifiutarlo subito, senza metterlo in coda → verifica: test `session_rejects_commands_while_down`
+  - Tempi iniettabili, così i test durano meno di un secondo. Il wake-on-LAN passa da una funzione iniettata.
+- [ ] T8 — Ponte Tauri in Rust e dati salvati | tipo: device | file: src-tauri/src/, src-tauri/tests/, src-tauri/Cargo.toml, src-tauri/capabilities/default.json, Cargo.lock, crates/webos-sim/ | dipende da: T6, T7
+  - AC1: QUANDO l'abbinamento riesce IL SISTEMA DEVE salvare nome, indirizzo, modello, chiave, impronta del certificato, MAC e accensione provata → verifica: test `store_saves_paired_tv`
+  - AC2: QUANDO si abbina di nuovo la stessa TV a un altro indirizzo IL SISTEMA DEVE cambiare l'indirizzo e tenere i preferiti → verifica: test `same_tv_new_address_keeps_favorites`
+  - AC3: QUANDO si abbina una TV diversa IL SISTEMA DEVE sostituire i dati e riportare i preferiti a mai salvati → verifica: test `different_tv_resets_favorites`
+  - AC4: SE il file salvato è rovinato IL SISTEMA DEVE ripartire dallo stato non abbinato senza chiudersi → verifica: test `store_survives_corrupt_file`
+  - AC5: QUANDO si dimentica la TV IL SISTEMA DEVE cancellare chiave, dati della TV e preferiti → verifica: test `forget_deletes_everything`
+  - AC6: QUANDO si salvano i preferiti IL SISTEMA DEVE ritrovarli nello stesso ordine al riavvio → verifica: test `store_keeps_favorites_order`
+  - AC7: QUANDO si invoca ogni comando di `contract/commands.json` contro la TV simulata IL SISTEMA DEVE rispondere nel formato del contratto → verifica: test `every_contract_command_is_registered`
+  - AC8: QUANDO cambiano stato o audio IL SISTEMA DEVE emettere gli eventi di `contract/events.json` → verifica: test `emits_contract_events`
+  - AC9: QUANDO si leggono i dati della TV o gli eventi dall'interfaccia IL SISTEMA DEVE restituirli senza chiave e senza impronta → verifica: test `key_never_reaches_the_ui`
+  - Prove con il runtime finto di Tauri (`tauri::test`). Salvataggio nella cartella privata dell'app, con scrittura su file temporaneo e rinomina.
+  - AC10: QUANDO un'accensione riesce IL SISTEMA DEVE salvarla come provata e ritrovarla al riavvio → verifica: test `store_keeps_wake_proven`
+  - È la stessa TV se coincide un MAC, oppure, quando i MAC mancano, se coincide l'impronta del certificato. Un nuovo abbinamento non usa chiave e impronta salvate: le sostituisce solo se riesce.
+  - Il nome viene dalla ricerca; con l'indirizzo a mano vale il modello, e se manca `TV LG`. Cercare un'altra TV non cancella niente finché un nuovo abbinamento non riesce.
+- [ ] T9 — Adattatore dell'interfaccia verso Tauri | tipo: form | file: src/tv/tauri.ts, src/tv/tauri.test.ts | dipende da: T1
+  - AC1: QUANDO l'interfaccia chiama un metodo di `TvApi` IL SISTEMA DEVE invocare il comando e gli argomenti scritti in `contract/commands.json` → verifica: unit `ponte: ogni metodo chiama il suo comando`
+  - AC2: QUANDO arriva un evento di `contract/events.json` IL SISTEMA DEVE consegnarlo agli iscritti fino alla disiscrizione → verifica: unit `ponte: consegna gli eventi agli iscritti`
+  - AC3: SE un comando fallisce IL SISTEMA DEVE rifiutare con il `TvError` del contratto → verifica: unit `ponte: errori nel formato del contratto`
+- [ ] T10 — Tasti, gesti e icone | tipo: ui | file: src/ui/keys/, src/ui/icons/, src/dev/pages/tasti.tsx, e2e/tasti.spec.ts | dipende da: -
+  - AC1: MENTRE si tiene premuto un tasto con ripetizione IL SISTEMA DEVE ripetere il comando ogni 120 ms dopo 400 ms e fermarsi al rilascio → verifica: unit `tasto: ripete finché è premuto`
+  - AC2: QUANDO si tiene premuto un elemento per 500 ms IL SISTEMA DEVE chiamare l'azione lunga e non quella breve → verifica: unit `pressione lunga: esclude il tocco`
+  - AC3: QUANDO la pagina dei tasti si apre a 412×915 e a 360×740 IL SISTEMA DEVE mostrare bersagli di almeno 48 px senza scorrimento orizzontale → verifica: e2e `tasti: misure dei bersagli`
+  - Componenti: tasto primario, secondario e tondo, tasto con ripetizione, pressione lunga, icone SVG copiate da `design/genera.mjs`. Artboard di riferimento: `telecomando`. Rispettare `prefers-reduced-motion`.
+  - Pagina isolata per il browser: `src/dev/pages/tasti.tsx`, aperta con `/?pagina=tasti`.
+  - screenshot toccati: nessuno
+- [ ] T11 — Foglio, barra e righe | tipo: ui | file: src/ui/layout/, src/ui/feedback/ | dipende da: -
+  - AC1: QUANDO si apre un foglio IL SISTEMA DEVE spostarvi il focus e chiuderlo con X, tocco sullo sfondo o Esc → verifica: unit `foglio: focus e chiusura`
+  - AC2: QUANDO si tocca una voce della barra in basso IL SISTEMA DEVE indicarla come pagina corrente e avvisare chi la usa → verifica: unit `barra: indica la scheda corrente`
+  - AC3: SE un'app non ha icona o l'icona non si carica IL SISTEMA DEVE mostrare l'iniziale del titolo → verifica: unit `icona app: iniziale di riserva`
+  - AC4: QUANDO un avviso ha un'azione IL SISTEMA DEVE annunciarlo agli screen reader e chiamare l'azione al tocco → verifica: unit `avviso: annuncio e azione`
+  - Componenti: foglio, barra in basso, intestazione con indietro, riga di elenco, avviso con azione, icona app, indicatore di attesa. Artboard di riferimento: `ingressi`, `app-errore`, `preferiti-aggiungi`. Spazio sicuro in alto e in basso con `env(safe-area-inset-*)`.
+  - screenshot toccati: nessuno
+- [ ] T12 — Schermate di abbinamento | tipo: ui | file: src/screens/pairing/ | dipende da: T1, T10, T11
+  - AC1: QUANDO l'app non è abbinata IL SISTEMA DEVE cercare le TV e mostrare quelle trovate con nome e indirizzo → verifica: unit `abbinamento: mostra le tv trovate`
+  - AC2: SE non si trova nessuna TV IL SISTEMA DEVE offrire di cercare di nuovo o scrivere l'indirizzo → verifica: unit `abbinamento: nessuna tv`
+  - AC3: SE l'indirizzo scritto non è un IPv4 valido IL SISTEMA DEVE mostrare l'errore dell'artboard senza collegarsi → verifica: unit `abbinamento: indirizzo non valido`
+  - AC4: QUANDO la TV aspetta la conferma IL SISTEMA DEVE mostrare l'attesa, e Annulla deve interrompere → verifica: unit `abbinamento: attesa e annulla`
+  - AC5: SE la TV rifiuta IL SISTEMA DEVE offrire di inviare di nuovo o scegliere un'altra TV → verifica: unit `abbinamento: rifiutato`
+  - AC6: SE l'indirizzo scritto è valido ma la TV non risponde IL SISTEMA DEVE dirlo sotto al campo, nello stile di `ip-errore`, e lasciare l'indirizzo → verifica: unit `abbinamento: indirizzo che non risponde`
+  - Artboard: `ricerca`, `tv-trovate`, `nessuna-tv`, `ip-manuale`, `ip-errore`, `attesa-conferma`, `rifiutato`. Il tastierino disegnato in `ip-manuale` è quello del telefono: campo con `inputmode="decimal"`.
+  - screenshot toccati: nessuno
+  - Lo stato `connecting` durante l'abbinamento mostra la schermata `ricerca` con il nome della TV scelta.
+- [ ] T13 — Schermata Telecomando | tipo: ui | file: src/screens/remote/, e2e/telecomando.spec.ts, src/dev/pages/telecomando.tsx | dipende da: T1, T10, T11
+  - AC1: QUANDO si toccano frecce, OK, Indietro e Home IL SISTEMA DEVE inviare il tasto corrispondente → verifica: unit `telecomando: tasti di navigazione`
+  - AC2: QUANDO si tocca Impostazioni della TV IL SISTEMA DEVE inviare il tasto `MENU` → verifica: unit `telecomando: apre le impostazioni della tv`
+  - AC3: QUANDO cambiano volume o muto IL SISTEMA DEVE mostrare il valore nuovo e lo stato di Muto → verifica: unit `telecomando: mostra volume e muto`
+  - AC4: QUANDO si toccano più, meno e Muto IL SISTEMA DEVE inviare i comandi del volume → verifica: unit `telecomando: comanda volume e muto`
+  - AC5: QUANDO si toccano canale su e canale giù IL SISTEMA DEVE inviare il comando → verifica: unit `telecomando: cambio canale`
+  - AC6: QUANDO si tocca il tasto di spegnimento IL SISTEMA DEVE spegnere la TV senza chiedere conferma → verifica: unit `telecomando: spegne la tv`
+  - AC7: QUANDO si tocca un preferito IL SISTEMA DEVE aprire l'app, il canale o l'ingresso con il suo id → verifica: unit `telecomando: apre un preferito`
+  - AC8: SE non ci sono preferiti IL SISTEMA DEVE mostrare il riquadro con Aggiungi preferito → verifica: unit `telecomando: nessun preferito`
+  - AC9: SE un comando fallisce IL SISTEMA DEVE mostrare un avviso, con Riprova per i preferiti → verifica: unit `telecomando: comando fallito`
+  - AC10: QUANDO la schermata si apre a 412×915 e a 360×740 IL SISTEMA DEVE mostrare tutti i tasti senza scorrere e senza sovrapposizioni → verifica: e2e `telecomando: tutto a portata di pollice`
+  - Artboard: `telecomando`, `telecomando-muto`, `telecomando-senza-preferiti`. Frecce e volume si ripetono tenendo premuto; OK, Muto e canale no. Aperture di fogli e pagine (Numeri, Ingressi, Modifica, Aggiungi preferito, nome della TV) sono funzioni ricevute.
+  - `Header` e `Remote` ricevono stato e tasti spenti come proprietà, e un contenuto al posto dei preferiti: servono a T15.
+  - Pagina isolata per il browser: `src/dev/pages/telecomando.tsx`, aperta con `/?pagina=telecomando`.
+  - screenshot toccati: nessuno
+- [ ] T14 — Fogli Numeri e Ingressi | tipo: ui | file: src/screens/sheets/ | dipende da: T1, T10, T11
+  - AC1: QUANDO si tocca una cifra o OK nel foglio Numeri IL SISTEMA DEVE inviare quel tasto e lasciare aperto il foglio → verifica: unit `numeri: invia le cifre`
+  - AC2: QUANDO si tocca Canali nel foglio Numeri IL SISTEMA DEVE chiuderlo e aprire la scheda Canali → verifica: unit `numeri: porta ai canali`
+  - AC3: QUANDO si apre il foglio Ingressi IL SISTEMA DEVE mostrare quelli letti dalla TV con quello in uso → verifica: unit `ingressi: elenco con quello in uso`
+  - AC4: QUANDO si tocca un ingresso IL SISTEMA DEVE cambiarlo e chiudere il foglio → verifica: unit `ingressi: cambia ingresso`
+  - AC5: SE la lettura o il cambio di ingresso fallisce IL SISTEMA DEVE mostrare un avviso con Riprova → verifica: unit `ingressi: errore con riprova`
+  - Artboard: `numeri`, `ingressi`.
+  - screenshot toccati: nessuno
+- [ ] T15 — Stati della connessione | tipo: ui | file: src/screens/status/ | dipende da: T13
+  - AC1: MENTRE l'app si ricollega o si collega all'avvio IL SISTEMA DEVE mostrare il riquadro di riconnessione al posto dei preferiti, con i tasti disattivati → verifica: unit `stati: riconnessione`
+  - AC2: QUANDO la TV sembra spenta IL SISTEMA DEVE accenderla con Accendi e ritentare con Riprova a collegarti → verifica: unit `stati: tv spenta`
+  - AC3: MENTRE la TV si accende IL SISTEMA DEVE mostrare l'attesa, e Annulla deve interromperla → verifica: unit `stati: accensione`
+  - AC4: SE la TV non si raggiunge IL SISTEMA DEVE ritentare con Riprova e aprire la ricerca con Cerca la TV → verifica: unit `stati: non raggiungibile`
+  - Artboard: `riconnessione`, `tv-spenta`, `accensione`, `non-raggiungibile`.
+  - screenshot toccati: nessuno
+  - Usa `Header` e `Remote` del Telecomando, senza copiarli.
+- [ ] T16 — Regole dei preferiti | tipo: form | file: src/favorites/rules.ts, src/favorites/rules.test.ts | dipende da: T1
+  - AC1: QUANDO i preferiti non sono mai stati salvati IL SISTEMA DEVE proporre Netflix, Disney+, Prime Video, DAZN, YouTube, RaiPlay e HDMI 1 presi dagli elenchi della TV, in quest'ordine → verifica: unit `preferiti iniziali: ordine e id letti dalla tv`
+  - AC2: SE una di quelle app non è sulla TV IL SISTEMA DEVE saltarla senza lasciare posti vuoti → verifica: unit `preferiti iniziali: salta le app assenti`
+  - AC3: QUANDO i preferiti salvati sono un elenco vuoto IL SISTEMA DEVE lasciarlo vuoto → verifica: unit `preferiti: un elenco vuoto resta vuoto`
+  - AC4: SE i preferiti sono già 7 IL SISTEMA DEVE rifiutare un'aggiunta → verifica: unit `preferiti: al massimo sette`
+  - AC5: SE un elemento è già tra i preferiti IL SISTEMA DEVE non aggiungerlo due volte → verifica: unit `preferiti: niente doppioni`
+  - AC6: QUANDO si sposta un preferito IL SISTEMA DEVE cambiare solo l'ordine → verifica: unit `preferiti: riordino`
+  - Le app si riconoscono dal titolo, senza maiuscole, spazi e segni: `Disney Plus` e `Disney+` sono la stessa, `Amazon Prime Video` e `Prime Video` anche. Funzioni pure, senza React.
+- [ ] T17 — Elenco canali e foglio dei preferiti condivisi | tipo: ui | file: src/shared/ | dipende da: T11, T10, T16
+  - AC1: QUANDO si scrive nella ricerca IL SISTEMA DEVE filtrare per nome o per numero → verifica: unit `canali: ricerca per nome e numero`
+  - AC2: SE la ricerca non trova niente IL SISTEMA DEVE dirlo e offrire di cancellarla → verifica: unit `canali: nessun risultato`
+  - AC3: QUANDO si apre il foglio di un elemento IL SISTEMA DEVE offrire Aggiungi ai preferiti, o Togli dai preferiti se c'è già → verifica: unit `foglio elemento: aggiunge o toglie`
+  - AC4: SE i preferiti sono già 7 IL SISTEMA DEVE offrire Modifica preferiti al posto di Aggiungi ai preferiti → verifica: unit `foglio elemento: preferiti pieni`
+  - AC5: QUANDO si tocca Apri sulla TV IL SISTEMA DEVE chiamare l'apertura e chiudere il foglio → verifica: unit `foglio elemento: apre sulla tv`
+  - Artboard: `canali`, `canali-ricerca`, `canali-nessun-risultato`, `app-preferito`, `canali-preferito`. L'elenco dei canali riceve l'azione e il segno a destra come proprietà: serve alla scheda Canali e ad Aggiungi preferito.
+  - screenshot toccati: nessuno
+- [ ] T18 — Scheda App | tipo: ui | file: src/screens/apps/ | dipende da: T17
+  - AC1: QUANDO si apre la scheda IL SISTEMA DEVE mostrare le app lette dalla TV con la loro icona → verifica: unit `app: elenco dalla tv`
+  - AC2: MENTRE le app si caricano IL SISTEMA DEVE mostrare il segnaposto di caricamento → verifica: unit `app: caricamento`
+  - AC3: QUANDO si tocca un'app IL SISTEMA DEVE aprirla sulla TV → verifica: unit `app: apertura con un tocco`
+  - AC4: SE l'app non si apre IL SISTEMA DEVE mostrare l'avviso con Riprova → verifica: unit `app: errore con riprova`
+  - AC5: SE l'elenco è vuoto IL SISTEMA DEVE offrire di leggerlo di nuovo → verifica: unit `app: elenco vuoto`
+  - AC6: QUANDO si tiene premuta un'app IL SISTEMA DEVE offrire di aggiungerla ai preferiti, o di toglierla se c'è già → verifica: unit `app: preferito dalla pressione lunga`
+  - Artboard: `app`, `app-caricamento`, `app-vuoto`, `app-errore`, `app-preferito`.
+  - screenshot toccati: nessuno
+- [ ] T19 — Scheda Canali | tipo: ui | file: src/screens/channels/, e2e/canali.spec.ts, src/dev/pages/canali.tsx | dipende da: T17
+  - AC1: QUANDO si tocca un canale IL SISTEMA DEVE aprirlo con il suo id → verifica: unit `canali: apertura`
+  - AC2: SE la TV non ha canali IL SISTEMA DEVE mostrare lo stato vuoto con Leggi di nuovo → verifica: unit `canali: elenco vuoto`
+  - AC3: MENTRE i canali si caricano IL SISTEMA DEVE mostrare il segnaposto di caricamento → verifica: unit `canali: caricamento`
+  - AC4: QUANDO si tiene premuto un canale IL SISTEMA DEVE aprire il foglio dei preferiti → verifica: unit `canali: preferito dalla pressione lunga`
+  - AC5: QUANDO l'elenco ha 800 canali IL SISTEMA DEVE scorrere fino all'ultimo con il campo di ricerca sempre visibile in basso → verifica: e2e `canali: elenco lungo`
+  - AC6: SE il canale non si apre IL SISTEMA DEVE mostrare l'avviso con Riprova → verifica: unit `canali: errore con riprova`
+  - Artboard: `canali`, `canali-caricamento`, `canali-vuoto`, `canali-preferito`.
+  - Pagina isolata per il browser: `src/dev/pages/canali.tsx`, aperta con `/?pagina=canali`.
+  - screenshot toccati: nessuno
+- [ ] T20 — Configurazione dei preferiti | tipo: ui | file: src/screens/favorites/, e2e/preferiti.spec.ts, src/dev/pages/preferiti.tsx | dipende da: T17
+  - AC1: QUANDO si tocca il meno di un preferito IL SISTEMA DEVE toglierlo e salvare → verifica: unit `modifica preferiti: toglie`
+  - AC2: QUANDO si usano le frecce della tastiera sulla maniglia IL SISTEMA DEVE spostare il preferito e annunciarne la posizione → verifica: unit `modifica preferiti: riordina da tastiera`
+  - AC3: QUANDO si trascina la maniglia IL SISTEMA DEVE spostare il preferito e salvare l'ordine nuovo → verifica: e2e `preferiti: trascina per riordinare`
+  - AC4: SE i preferiti sono 7 IL SISTEMA DEVE nascondere Aggiungi e mostrare il testo dell'artboard → verifica: unit `modifica preferiti: posti finiti`
+  - AC5: QUANDO si cambia tipo tra App, Canali e Ingressi IL SISTEMA DEVE mostrare l'elenco di quel tipo, con la ricerca per i canali → verifica: unit `aggiungi preferito: tre tipi`
+  - AC6: QUANDO si tocca il più di un elemento IL SISTEMA DEVE aggiungerlo, salvare e segnarlo come già presente → verifica: unit `aggiungi preferito: aggiunge e segna`
+  - AC7: SE il salvataggio fallisce IL SISTEMA DEVE rimettere l'elenco di prima e mostrare un avviso → verifica: unit `preferiti: salvataggio fallito`
+  - Artboard: `preferiti-modifica`, `preferiti-piene`, `preferiti-aggiungi`, `preferiti-aggiungi-canali`, `preferiti-aggiungi-ingressi`.
+  - Pagina isolata per il browser: `src/dev/pages/preferiti.tsx`, aperta con `/?pagina=preferiti`.
+  - screenshot toccati: nessuno
+- [ ] T21 — La tua TV e Dimentica | tipo: ui | file: src/screens/tv-info/ | dipende da: T1, T10, T11
+  - AC1: QUANDO si apre la pagina IL SISTEMA DEVE mostrare stato, indirizzo, modello e accensione dal telefono (`Funziona` se provata, `Da provare` altrimenti) → verifica: unit `la tua tv: dati`
+  - AC2: SE un dato non c'è IL SISTEMA DEVE scrivere `Non disponibile` → verifica: unit `la tua tv: dato mancante`
+  - AC3: QUANDO si conferma Dimentica questa TV IL SISTEMA DEVE cancellarla e tornare all'abbinamento → verifica: unit `la tua tv: dimentica`
+  - AC4: QUANDO si annulla IL SISTEMA DEVE lasciare tutto com'era → verifica: unit `la tua tv: annulla`
+  - Artboard: `impostazioni`, `dimentica`.
+  - screenshot toccati: nessuno
+- [ ] T22 — Montaggio dell'app | tipo: form | file: src/App.tsx, src/App.test.tsx, src/main.tsx, src/navigation.ts, src/navigation.test.ts, e2e/percorsi.spec.ts, e2e/base.spec.ts, src/tv/index.ts, src/build.test.ts | dipende da: T9, T12, T15, T14, T18, T19, T20, T21 | dopo: T8
+  - AC1: QUANDO cambia lo stato della connessione IL SISTEMA DEVE mostrare la schermata di quello stato → verifica: unit `app montata: una schermata per ogni stato`
+  - AC2: QUANDO l'app torna visibile IL SISTEMA DEVE chiedere la ripresa della connessione una volta → verifica: unit `app montata: ripresa in primo piano`
+  - AC3: QUANDO arriva un `popstate` IL SISTEMA DEVE chiudere prima il foglio, poi la pagina, poi tornare al Telecomando → verifica: unit `navigazione: indietro del telefono`
+  - AC4: QUANDO si toccano Numeri, Ingressi, Modifica, Aggiungi preferito, il nome della TV, le tre schede in basso, Canali nel foglio Numeri e Modifica preferiti nel foglio di un elemento IL SISTEMA DEVE aprire il foglio o la pagina giusta → verifica: unit `app montata: ogni apertura del telecomando`
+  - AC5: QUANDO i preferiti non sono mai stati salvati e app e ingressi sono stati letti IL SISTEMA DEVE salvare quelli iniziali → verifica: unit `preferiti iniziali salvati alla prima lettura riuscita`
+  - AC6: SE la lettura di app o ingressi fallisce o le app sono zero IL SISTEMA DEVE non salvare niente e riprovare alla connessione successiva → verifica: unit `preferiti iniziali non salvati se la lettura fallisce`
+  - AC7: QUANDO si fa il primo abbinamento e si aggiunge un preferito dalla scheda App IL SISTEMA DEVE mostrare nel Telecomando i preferiti iniziali e poi quello nuovo al posto di uno tolto → verifica: e2e `percorso: dal primo avvio a un nuovo preferito`
+  - AC8: QUANDO si costruisce la versione per il telefono IL SISTEMA DEVE includere l'adattatore Tauri → verifica: unit `build: adattatore tauri nella versione vera`
+  - AC9: QUANDO con una TV abbinata ma non raggiungibile si tocca Cerca la TV IL SISTEMA DEVE aprire l'abbinamento, tornare al Telecomando se riesce e alla schermata di prima se si torna indietro, senza perdere i dati salvati → verifica: unit `app montata: cerca la tv da non raggiungibile`
+  - INV1: la versione per il telefono non contiene la TV finta → verifica: unit `build: niente tv finta`
+  - La scelta tra TV finta e adattatore dipende da `import.meta.env.MODE === 'simulata'`, come già in `src/main.tsx`; `src/dev/` resta com'è. Il test sulla build lancia `vite build` in una cartella temporanea e cerca il nome della TV finta nei file prodotti.
+  - test modificabili: src/App.test.tsx, e2e/base.spec.ts
+  - screenshot toccati: nessuno
+- [ ] T23 — Progetto Android e firma | tipo: form | file: src-tauri/gen/android/, src-tauri/tauri.conf.json, scripts/, src/android-config.test.ts | dipende da: -
+  - AC1: QUANDO si legge il manifest Android IL SISTEMA DEVE avere il salvataggio cloud dei dati disattivato e l'orientamento verticale → verifica: unit `android: manifest`
+  - AC2: SE manca `keystore.properties` IL SISTEMA DEVE uscire da `scripts/build-apk.sh` con codice diverso da 0 e un messaggio che nomina il file, prima di compilare → verifica: unit `android: la firma non è facoltativa`
+  - AC3: QUANDO si lancia `scripts/build-apk.sh --dry-run` IL SISTEMA DEVE stampare la build di rilascio solo per arm64 → verifica: unit `android: build solo arm64`
+  - INV1: l'app dichiara `targetSdk = 36` → verifica: unit `android: versione di destinazione`
+  - INV2: il manifest dichiara il solo permesso `INTERNET` → verifica: unit `android: permessi minimi`
+  - Con `targetSdk` 37 Android chiede un permesso a schermo per la rete locale, che il design non prevede: resta 36.
+  - Il keystore e `keystore.properties` stanno fuori da git; il task non li crea. La build vera dell'APK si fa a fine run.
+
+## Autorizzazioni
+- commit su branch: sì
+- push branch: no
+- PR/merge/release: chiedi a fine piano
+
+## Domande aperte
+- T13: il tasto Impostazioni invia `MENU`, che nel codice dei client aperti apre il menu rapido della TV; da lì si arriva alle impostazioni complete. Si vedrà sulla TV vera.
+- T6: il nome del servizio per la ricerca automatica non è confermato dalle fonti lette. Se la TV non si trova, resta l'indirizzo scritto a mano.
+- T5: i nomi di alcuni campi (icone, numero e nome dei canali, modello) non sono confermati. I test provano la TV simulata, non quella vera.
+- Tutti i task ui: non c'è confronto a pixel con gli artboard, perché il disegno include la barra di stato del telefono e dati di esempio. L'aspetto si controlla con le misure nei test e guardando gli screenshot a fine run.
+- T8: la chiave sta nella cartella privata dell'app, senza cifratura aggiuntiva. È lo stesso livello di protezione degli altri dati dell'app.

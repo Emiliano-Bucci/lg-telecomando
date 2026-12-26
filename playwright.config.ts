@@ -7,5 +7,5 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   use: { channel: 'chrome', baseURL: `http://localhost:${port}`, viewport: { width: 412, height: 915 }, hasTouch: true, colorScheme: 'dark' },
-  webServer: { command: `npm run build && npx vite preview --port ${port} --strictPort`, url: `http://localhost:${port}`, reuseExistingServer: false, timeout: 120_000 },
+  webServer: { command: `npm run build:simulata && npx vite preview --outDir dist-simulata --port ${port} --strictPort`, url: `http://localhost:${port}`, reuseExistingServer: false, timeout: 120_000 },
 })

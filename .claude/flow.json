@@ -1,0 +1,81 @@
+{
+  "autopilot": false,
+  "tests": {
+    "suite": {
+      "typecheck": "npm run typecheck",
+      "unit": "npx vitest run",
+      "rust-format": {
+        "command": "cargo fmt --all --check",
+        "onTests": true
+      },
+      "rust-lint": "cargo clippy --workspace --all-targets -- -D warnings",
+      "rust-test": "cargo test --workspace",
+      "e2e": {
+        "command": "CI=1 npx playwright test --reporter=list",
+        "lock": "e2e"
+      }
+    },
+    "criteria": {
+      "unit": {
+        "command": "npx vitest run {files} --reporter=verbose --reporter=junit --outputFile.junit={report} -t {pattern}",
+        "report": "junit",
+        "redArgs": "--retry=0"
+      },
+      "test": {
+        "command": "cargo test --workspace {name}",
+        "runner": "cargo"
+      },
+      "e2e": {
+        "command": "CI=1 PLAYWRIGHT_JUNIT_OUTPUT_FILE={report} npx playwright test --reporter=list,junit -g {pattern}",
+        "report": "junit",
+        "lock": "e2e",
+        "redArgs": "--retries=0"
+      }
+    },
+    "files": [
+      "src/**/*.test.ts",
+      "src/**/*.test.tsx",
+      "e2e/**",
+      "crates/**/tests/**",
+      "src-tauri/tests/**"
+    ],
+    "fileRun": {
+      "unit": "npx vitest run {file}",
+      "e2e": {
+        "command": "npx playwright test {file}",
+        "match": "e2e/*",
+        "lock": "e2e"
+      }
+    },
+    "env": {
+      "E2E_PORT": "{port:1421}"
+    },
+    "timeoutMin": 9
+  },
+  "toolchain": {
+    "node": null,
+    "path": []
+  },
+  "branches": {
+    "base": "main",
+    "protected": [
+      "main"
+    ],
+    "workPrefix": "claude/",
+    "push": false
+  },
+  "commit": {
+    "language": "en",
+    "format": "type(scope): title"
+  },
+  "parallel": {
+    "tasks": 3
+  },
+  "worktree": {
+    "setup": "npm ci --no-audit --no-fund && mkdir -p dist"
+  },
+  "maxRounds": {
+    "default": 3,
+    "ui": 2
+  }
+}
