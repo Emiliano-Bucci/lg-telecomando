@@ -113,6 +113,10 @@ pub enum Error {
     Tv(String),
     /// The TV sent something unexpected.
     Protocol(String),
+    /// The session is not connected now: the command is refused, not queued.
+    NotConnected,
+    /// The TV could not be switched on (no MAC saved, packet not sent…).
+    WakeFailed(String),
 }
 
 impl Error {
@@ -127,6 +131,8 @@ impl Error {
             Error::Closed => "closed",
             Error::Tv(_) => "tv_error",
             Error::Protocol(_) => "protocol",
+            Error::NotConnected => "not_connected",
+            Error::WakeFailed(_) => "wake_failed",
         }
     }
 }
@@ -142,6 +148,8 @@ impl fmt::Display for Error {
             Error::Closed => f.write_str("the connection with the TV closed"),
             Error::Tv(message) => write!(f, "the TV answered: {message}"),
             Error::Protocol(message) => write!(f, "unexpected message from the TV: {message}"),
+            Error::NotConnected => f.write_str("the TV is not connected now"),
+            Error::WakeFailed(reason) => write!(f, "the TV could not be switched on: {reason}"),
         }
     }
 }

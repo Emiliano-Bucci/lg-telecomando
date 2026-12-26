@@ -11,6 +11,7 @@ mod icon;
 pub mod lists;
 mod manifest;
 pub mod model;
+pub mod session;
 
 pub use commands::{parse_audio, AudioWatch};
 pub use connection::{
@@ -19,6 +20,9 @@ pub use connection::{
 };
 pub use icon::MAX_ICON_BYTES;
 pub use lists::{ChannelList, TvDetails};
+pub use session::{
+    udp_wake, Credentials, SessionConfig, SessionTimings, StateEvents, TvSession, WakeFn,
+};
 
 /// Addresses to try, in order: TLS first, then the plain fallback of older TVs.
 pub fn endpoints(ip: Ipv4Addr) -> [String; 2] {

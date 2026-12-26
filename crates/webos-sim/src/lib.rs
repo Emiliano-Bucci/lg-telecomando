@@ -8,6 +8,7 @@
 //! refused manifest, revoked key, new certificate after a restart…).
 
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -288,6 +289,8 @@ struct Shared {
     tls: bool,
     acceptor: Mutex<Option<TlsAcceptor>>,
     tasks: Mutex<Vec<AbortHandle>>,
+    /// Switched off: new sockets are dropped as soon as they are accepted.
+    offline: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -525,6 +528,7 @@ impl TvSim {
             tls: config.tls,
             acceptor: Mutex::new(acceptor),
             tasks: Mutex::new(Vec::new()),
+            offline: AtomicBool::new(false),
         });
         let s = Arc::clone(&shared);
         shared.spawn(async move { accept_ws(s, ws_listener).await });
@@ -711,6 +715,20 @@ impl TvSim {
         }
     }
 
+    /// Switches the TV off (every socket dropped, new ones closed as soon as
+    /// they are accepted) or back on.
+    pub fn set_offline(&self, offline: bool) {
+        self.shared.offline.store(offline, Ordering::SeqCst);
+        if offline {
+            self.close(None);
+        }
+    }
+
+    /// The TV is switched off.
+    pub fn is_offline(&self) -> bool {
+        self.shared.offline.load(Ordering::SeqCst)
+    }
+
     /// Simulates a TV restart that regenerated its certificate: drops every
     /// socket and presents a new self-signed certificate on the same port.
     pub fn restart_with_new_certificate(&self) {
@@ -736,6 +754,10 @@ async fn accept_ws(shared: Arc<Shared>, listener: TcpListener) {
         let Ok((tcp, _)) = listener.accept().await else {
             continue;
         };
+        if shared.offline.load(Ordering::SeqCst) {
+            drop(tcp);
+            continue;
+        }
         let s = Arc::clone(&shared);
         shared.spawn(async move {
             let acceptor = lock(&s.acceptor).clone();

@@ -70,7 +70,7 @@ Regole per tutti i task:
   - AC3: QUANDO si accende la TV IL SISTEMA DEVE inviare a ogni MAC il pacchetto con 6 byte `FF` e 16 ripetizioni → verifica: test `magic_packet_repeats_mac`
   - AC4: SE un MAC non è valido IL SISTEMA DEVE restituire un errore senza inviare niente → verifica: test `invalid_mac_sends_nothing`
   - Indirizzo di destinazione passato come parametro: nei test è `127.0.0.1`, mai la rete di casa. Il nome della TV si legge dal documento XML indicato in `LOCATION`; se manca, vale l'indirizzo.
-- [ ] T7 — Sessione che si ricollega da sola | tipo: device | file: crates/webos/src/session.rs, crates/webos/src/lib.rs, crates/webos/tests/session.rs, crates/webos-sim/ | dipende da: T1, T4, T5 | dopo: T6
+- [x] T7 — Sessione che si ricollega da sola | tipo: device | file: crates/webos/src/session.rs, crates/webos/src/lib.rs, crates/webos/tests/session.rs, crates/webos-sim/ | dipende da: T1, T4, T5 | dopo: T6
   - AC1: QUANDO la connessione cade IL SISTEMA DEVE passare a `reconnecting`, ricollegarsi con la chiave salvata e iscriversi di nuovo a volume e muto → verifica: test `session_reconnects_after_drop`
   - AC2: QUANDO l'app torna in primo piano IL SISTEMA DEVE controllare la connessione e ricollegarsi senza aspettare la pausa tra i tentativi → verifica: test `session_resume_reconnects_now`
   - AC3: SE la TV non risponde per 10 s IL SISTEMA DEVE passare a `off` quando il MAC è noto e a `unreachable` quando non lo è → verifica: test `session_gives_up_as_off_or_unreachable`
