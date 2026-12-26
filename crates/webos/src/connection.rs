@@ -234,8 +234,17 @@ where
 {
     let (mut ws, fingerprint) = open(options).await?;
     let client_key = register(&mut ws, options, on_state).await?;
+    let url = if fingerprint.is_some() {
+        &options.secure_url
+    } else {
+        &options.plain_url
+    };
+    let peer = Peer {
+        host: bare_host(host_port(url)?).to_owned(),
+        fingerprint: fingerprint.clone(),
+    };
     Ok(Session {
-        client: Client::start(ws, options.timeouts, fingerprint.clone()),
+        client: Client::start(ws, options.timeouts, peer),
         client_key,
         fingerprint,
     })
@@ -292,13 +301,23 @@ async fn open_plain(url: &str) -> Result<Ws, Error> {
     Ok(ws)
 }
 
-async fn open_secure(url: &str, saved: &Option<String>) -> Result<(Ws, String), Error> {
-    let address = host_port(url)?;
-    let host = address
-        .rsplit_once(':')
-        .map_or(address, |(host, _)| host)
-        .trim_start_matches('[')
-        .trim_end_matches(']');
+/// The host of `host:port`, without the port nor IPv6 brackets.
+fn bare_host(address: &str) -> &str {
+    let host = if address.starts_with('[') {
+        address.split_once(']').map_or(address, |(host, _)| host)
+    } else {
+        address.rsplit_once(':').map_or(address, |(host, _)| host)
+    };
+    host.trim_start_matches('[').trim_end_matches(']')
+}
+
+/// TLS towards `address` (`host:port`) accepting the self-signed certificate
+/// of the TV, which must match `saved` when given.
+pub(crate) async fn tls_connect(
+    address: &str,
+    saved: &Option<String>,
+) -> Result<(tokio_rustls::client::TlsStream<TcpStream>, String), Error> {
+    let host = bare_host(address);
     let name = ServerName::try_from(host.to_owned()).map_err(|_| Error::Unreachable)?;
     let provider = crypto_provider();
     let config = rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
@@ -326,6 +345,11 @@ async fn open_secure(url: &str, saved: &Option<String>) -> Result<(Ws, String), 
             return Err(Error::IdentityChanged);
         }
     }
+    Ok((tls, fingerprint))
+}
+
+async fn open_secure(url: &str, saved: &Option<String>) -> Result<(Ws, String), Error> {
+    let (tls, fingerprint) = tls_connect(host_port(url)?, saved).await?;
     let stream: Box<dyn Io> = Box::new(tls);
     let (ws, _) = tokio_tungstenite::client_async(url, stream)
         .await
@@ -520,13 +544,22 @@ struct Pending {
     subscriptions: HashMap<String, mpsc::UnboundedSender<Result<Value, Error>>>,
 }
 
+/// Who is at the other end of the socket.
+pub(crate) struct Peer {
+    /// Host of the TV, without port (icons must come from it).
+    pub(crate) host: String,
+    /// Certificate fingerprint of the connection (`None` over plain `ws`).
+    pub(crate) fingerprint: Option<String>,
+}
+
 struct Inner {
     tx: mpsc::UnboundedSender<Command>,
     pending: Arc<Mutex<Pending>>,
     next_id: AtomicU64,
     timeouts: Timeouts,
-    /// Pinned certificate, also checked on a `wss` pointer socket.
-    fingerprint: Option<String>,
+    /// Host and pinned certificate, also checked on a `wss` pointer socket
+    /// and on `https` icons.
+    peer: Peer,
     /// Second socket for the buttons, opened at the first key.
     pointer: tokio::sync::Mutex<Option<Ws>>,
 }
@@ -579,7 +612,7 @@ fn lock(pending: &Mutex<Pending>) -> MutexGuard<'_, Pending> {
 }
 
 impl Client {
-    fn start(ws: Ws, timeouts: Timeouts, fingerprint: Option<String>) -> Client {
+    fn start(ws: Ws, timeouts: Timeouts, peer: Peer) -> Client {
         let (tx, rx) = mpsc::unbounded_channel();
         let pending = Arc::new(Mutex::new(Pending {
             open: true,
@@ -593,10 +626,18 @@ impl Client {
                 pending,
                 next_id: AtomicU64::new(1),
                 timeouts,
-                fingerprint,
+                peer,
                 pointer: tokio::sync::Mutex::new(None),
             }),
         }
+    }
+
+    pub(crate) fn peer(&self) -> &Peer {
+        &self.inner.peer
+    }
+
+    pub(crate) fn request_timeout(&self) -> Duration {
+        self.inner.timeouts.request
     }
 
     fn next_id(&self, prefix: &str) -> String {
@@ -666,7 +707,7 @@ impl Client {
         let limit = self.inner.timeouts.connect;
         let opened = if url.starts_with("wss://") {
             timeout(limit, async {
-                open_secure(url, &self.inner.fingerprint)
+                open_secure(url, &self.inner.peer.fingerprint)
                     .await
                     .map(|(ws, _)| ws)
             })

@@ -55,7 +55,7 @@ Regole per tutti i task:
   - AC4: QUANDO si chiedono volume, muto, canale su e canale giù IL SISTEMA DEVE inviare l'URI corrispondente → verifica: test `volume_and_channel_commands_use_their_uri`
   - AC5: QUANDO si spegne la TV e la risposta non arriva IL SISTEMA DEVE considerare il comando riuscito → verifica: test `power_off_without_reply_succeeds`
   - AC6: QUANDO si apre un'app, un canale o un ingresso IL SISTEMA DEVE inviare l'id ricevuto dalla TV → verifica: test `opens_targets_by_tv_id`
-- [ ] T5 — Elenchi e dati della TV | tipo: device | file: crates/webos/src/, crates/webos/tests/lists.rs, crates/webos/Cargo.toml, Cargo.lock, crates/webos-sim/ | dipende da: T1, T3 | dopo: T4
+- [x] T5 — Elenchi e dati della TV | tipo: device | file: crates/webos/src/, crates/webos/tests/lists.rs, crates/webos/Cargo.toml, Cargo.lock, crates/webos-sim/ | dipende da: T1, T3 | dopo: T4
   - AC1: QUANDO si leggono le app IL SISTEMA DEVE restituire id, titolo e icona scaricata dalla TV come data URL → verifica: test `lists_apps_with_icons`
   - AC2: SE un'icona manca o non si scarica IL SISTEMA DEVE restituire l'app senza icona → verifica: test `app_without_icon_is_kept`
   - AC3: QUANDO si leggono i canali IL SISTEMA DEVE restituirli in ordine di numero → verifica: test `lists_channels_sorted_by_number`

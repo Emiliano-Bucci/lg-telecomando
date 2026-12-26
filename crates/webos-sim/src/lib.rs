@@ -15,7 +15,7 @@ use futures_util::{SinkExt, StreamExt};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use serde_json::{json, Map, Value};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 use tokio_rustls::TlsAcceptor;
@@ -46,6 +46,8 @@ pub enum Icon {
     RedirectTo(String),
     /// The icon URL is listed but answers `404`.
     NotFound,
+    /// This URL is listed instead of the simulation's own (e.g. another host).
+    Listed(String),
 }
 
 /// An app of `listLaunchPoints`. `None` fields are omitted from the reply.
@@ -362,7 +364,7 @@ impl State {
         }
     }
 
-    fn launch_points(&self, http_port: u16) -> Value {
+    fn launch_points(&self, tls: bool, http_port: u16) -> Value {
         let points: Vec<Value> = self
             .apps
             .iter()
@@ -372,8 +374,14 @@ impl State {
                 if let Some(title) = &app.title {
                     obj.insert("title".into(), json!(title));
                 }
-                if app.icon.is_some() {
-                    obj.insert("icon".into(), json!(icon_url(http_port, &app.id)));
+                match &app.icon {
+                    Some(Icon::Listed(url)) => {
+                        obj.insert("icon".into(), json!(url));
+                    }
+                    Some(_) => {
+                        obj.insert("icon".into(), json!(icon_url(tls, http_port, &app.id)));
+                    }
+                    None => {}
                 }
                 Value::Object(obj)
             })
@@ -423,8 +431,10 @@ impl State {
     }
 }
 
-fn icon_url(http_port: u16, app_id: &str) -> String {
-    format!("http://127.0.0.1:{http_port}/icons/{app_id}.png")
+/// Icons are served over `https` with the TV certificate when the TV is TLS.
+fn icon_url(tls: bool, http_port: u16, app_id: &str) -> String {
+    let scheme = if tls { "https" } else { "http" };
+    format!("{scheme}://127.0.0.1:{http_port}/icons/{app_id}.png")
 }
 
 fn reply(id: &str, payload: Value) -> String {
@@ -546,9 +556,9 @@ impl TvSim {
         self.shared.http_port
     }
 
-    /// URL listed as `icon` for this app.
+    /// URL listed as `icon` for this app (`https` when the TV is TLS).
     pub fn icon_url(&self, app_id: &str) -> String {
-        icon_url(self.shared.http_port, app_id)
+        icon_url(self.shared.tls, self.shared.http_port, app_id)
     }
 
     /// DER of the certificate presented now (TLS only).
@@ -1043,7 +1053,9 @@ fn answer(shared: &Shared, st: &mut State, path: &str, payload: &Value) -> Resul
             }
             Ok(body)
         }
-        "com.webos.applicationManager/listLaunchPoints" => Ok(st.launch_points(shared.http_port)),
+        "com.webos.applicationManager/listLaunchPoints" => {
+            Ok(st.launch_points(shared.tls, shared.http_port))
+        }
         "com.webos.applicationManager/getForegroundAppInfo" => {
             let mut body = ok();
             if let Some(app) = &st.foreground_app {
@@ -1110,11 +1122,24 @@ async fn accept_http(shared: Arc<Shared>, listener: TcpListener) {
             continue;
         };
         let s = Arc::clone(&shared);
-        shared.spawn(async move { serve_http(s, tcp).await });
+        shared.spawn(async move {
+            let acceptor = lock(&s.acceptor).clone();
+            match acceptor {
+                Some(acceptor) => {
+                    if let Ok(tls) = acceptor.accept(tcp).await {
+                        serve_http(s, tls).await;
+                    }
+                }
+                None => serve_http(s, tcp).await,
+            }
+        });
     }
 }
 
-async fn serve_http(shared: Arc<Shared>, mut tcp: TcpStream) {
+async fn serve_http<S>(shared: Arc<Shared>, mut tcp: S)
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     let mut head = Vec::new();
     let mut chunk = [0u8; 1024];
     loop {
@@ -1150,7 +1175,9 @@ async fn serve_http(shared: Arc<Shared>, mut tcp: TcpStream) {
             ("200 OK", "Content-Type: image/png\r\n".to_owned(), bytes)
         }
         Some(Icon::RedirectTo(url)) => ("302 Found", format!("Location: {url}\r\n"), Vec::new()),
-        Some(Icon::NotFound) | None => ("404 Not Found", String::new(), Vec::new()),
+        Some(Icon::NotFound) | Some(Icon::Listed(_)) | None => {
+            ("404 Not Found", String::new(), Vec::new())
+        }
     };
     let header = format!(
         "HTTP/1.1 {status}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n",

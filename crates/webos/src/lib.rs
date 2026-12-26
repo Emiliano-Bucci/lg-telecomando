@@ -4,6 +4,8 @@ use std::net::Ipv4Addr;
 
 pub mod commands;
 pub mod connection;
+mod icon;
+pub mod lists;
 mod manifest;
 pub mod model;
 
@@ -12,6 +14,8 @@ pub use connection::{
     certificate_fingerprint, connect, CancelToken, Client, ConnectOptions, Error, Session,
     Subscription, Timeouts, POINTER_URI,
 };
+pub use icon::MAX_ICON_BYTES;
+pub use lists::{ChannelList, TvDetails};
 
 /// Addresses to try, in order: TLS first, then the plain fallback of older TVs.
 pub fn endpoints(ip: Ipv4Addr) -> [String; 2] {
