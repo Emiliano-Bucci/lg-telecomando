@@ -81,7 +81,7 @@ Regole per tutti i task:
   - AC8: SE la TV ha un'identità diversa da quella salvata IL SISTEMA DEVE passare a `unreachable` senza cancellare i dati salvati → verifica: test `session_changed_identity_is_unreachable`
   - AC9: SE arriva un comando MENTRE la sessione si ricollega IL SISTEMA DEVE rifiutarlo subito, senza metterlo in coda → verifica: test `session_rejects_commands_while_down`
   - Tempi iniettabili, così i test durano meno di un secondo. Il wake-on-LAN passa da una funzione iniettata.
-- [ ] T8 — Ponte Tauri in Rust e dati salvati | tipo: device | file: src-tauri/src/, src-tauri/tests/, src-tauri/Cargo.toml, src-tauri/capabilities/default.json, Cargo.lock, crates/webos-sim/ | dipende da: T6, T7
+- [x] T8 — Ponte Tauri in Rust e dati salvati | tipo: device | file: src-tauri/src/, src-tauri/tests/, src-tauri/Cargo.toml, src-tauri/capabilities/default.json, Cargo.lock, crates/webos-sim/ | dipende da: T6, T7
   - AC1: QUANDO l'abbinamento riesce IL SISTEMA DEVE salvare nome, indirizzo, modello, chiave, impronta del certificato, MAC e accensione provata → verifica: test `store_saves_paired_tv`
   - AC2: QUANDO si abbina di nuovo la stessa TV a un altro indirizzo IL SISTEMA DEVE cambiare l'indirizzo e tenere i preferiti → verifica: test `same_tv_new_address_keeps_favorites`
   - AC3: QUANDO si abbina una TV diversa IL SISTEMA DEVE sostituire i dati e riportare i preferiti a mai salvati → verifica: test `different_tv_resets_favorites`

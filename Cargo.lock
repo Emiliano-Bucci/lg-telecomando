@@ -1567,8 +1567,13 @@ dependencies = [
 name = "lg-telecomando"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
+ "tokio",
+ "webos",
+ "webos-sim",
 ]
 
 [[package]]
