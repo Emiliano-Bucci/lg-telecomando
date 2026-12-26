@@ -1,0 +1,40 @@
+/* "riconnessione", "tv-spenta", "accensione" and "non-raggiungibile" artboards (design/style.css, base + "minimal" blocks). */
+
+/* strip that takes the place of the favorites */
+.striscia {
+  height: calc(var(--tile) * 2 + 8px); margin-top: 4px; flex: none; border-radius: 24px; background: var(--tasto);
+  padding: 0 22px; display: flex; align-items: center; gap: 18px;
+}
+.striscia svg { flex: none; }
+.striscia b { display: block; font-size: 21px; font-weight: 600; }
+.striscia span { color: var(--testo-2); }
+
+/* spinning ring */
+.anello-fondo { stroke: var(--tasto-alto); }
+.anello-arco { stroke: var(--testo); }
+
+/* message screens: off, waking, unreachable */
+.stato-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 20px; }
+.stato-msg { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 20px; }
+.stato-msg h1 { margin: 0; font-size: 32px; line-height: 1.12; letter-spacing: -.03em; font-weight: 600; text-wrap: balance; }
+.stato-msg p { margin: 12px 0 0; font-size: 19px; line-height: 1.42; color: var(--testo-2); text-wrap: pretty; }
+.stato-lista { padding: 0; margin: 20px 0 0; list-style: none; font-size: 18px; line-height: 1.4; }
+.stato-lista li { padding: 13px 0; border-top: 1px solid var(--tasto-alto); }
+
+.accendi {
+  width: 196px; height: 196px; border-radius: 50%; border: 0; padding: 0; margin: 0 auto 36px; flex: none; cursor: pointer;
+  background: var(--tasto-alto); color: var(--testo);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  font-size: 21px; font-weight: 600;
+}
+.accendi.att { background: none; box-shadow: inset 0 0 0 2px var(--tasto-alto); cursor: default; }
+.accendi:focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }
+
+.stato-pri, .stato-sec {
+  height: 64px; border-radius: 34px; border: 0; padding: 0; cursor: pointer;
+  font-size: 18px; font-weight: 600; width: 100%; margin-bottom: 12px; flex: none;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.stato-pri { background: var(--primario); color: var(--su-primario); }
+.stato-sec { background: var(--tasto); color: var(--testo); }
+.stato-pri:focus-visible, .stato-sec:focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }

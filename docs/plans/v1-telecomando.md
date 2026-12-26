@@ -146,7 +146,7 @@ Regole per tutti i task:
   - AC5: SE la lettura o il cambio di ingresso fallisce IL SISTEMA DEVE mostrare un avviso con Riprova → verifica: unit `ingressi: errore con riprova`
   - Artboard: `numeri`, `ingressi`.
   - screenshot toccati: nessuno
-- [ ] T15 — Stati della connessione | tipo: ui | file: src/screens/status/ | dipende da: T13
+- [x] T15 — Stati della connessione | tipo: ui | file: src/screens/status/ | dipende da: T13
   - AC1: MENTRE l'app si ricollega o si collega all'avvio IL SISTEMA DEVE mostrare il riquadro di riconnessione al posto dei preferiti, con i tasti disattivati → verifica: unit `stati: riconnessione`
   - AC2: QUANDO la TV sembra spenta IL SISTEMA DEVE accenderla con Accendi e ritentare con Riprova a collegarti → verifica: unit `stati: tv spenta`
   - AC3: MENTRE la TV si accende IL SISTEMA DEVE mostrare l'attesa, e Annulla deve interromperla → verifica: unit `stati: accensione`
