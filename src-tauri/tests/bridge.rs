@@ -624,3 +624,30 @@ fn store_keeps_wake_proven() {
     restarted.pair("192.0.2.10", Some("TV salotto"));
     assert_eq!(restarted.ok("info", json!({}))["wakeProven"], json!(true));
 }
+
+/// The UI starts listening after the session: it asks for what it missed.
+#[test]
+fn late_ui_reads_the_current_state() {
+    let dir = temp_dir();
+    let sim = start_sim(SimConfig {
+        volume: 12,
+        muted: false,
+        ..sim_config("a8:23:fe:12:34:56", "OLED55C24LA")
+    });
+    let first = Harness::start(backend(&dir, &[("192.0.2.10", &sim)], no_wake()));
+    assert_eq!(
+        first.ok("current", json!({})),
+        json!({ "state": "unpaired", "audio": null })
+    );
+    first.pair("192.0.2.10", Some("TV salotto"));
+    first.wait_ready();
+    drop(first);
+    // wait_ready turns the volume up.
+    sim.set_volume(12, false);
+
+    let restarted = Harness::start(backend(&dir, &[("192.0.2.10", &sim)], no_wake()));
+    let expected = json!({ "state": "connected", "audio": { "volume": 12, "muted": false } });
+    wait_until("current state and audio", || {
+        restarted.ok("current", json!({})) == expected
+    });
+}

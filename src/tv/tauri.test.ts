@@ -114,6 +114,35 @@ describe('ponte tauri', () => {
     expect(second.onAudio).toHaveBeenCalledTimes(2)
   })
 
+  test('ponte: chi si iscrive riceve lo stato attuale', async () => {
+    mockIPC((cmd) => (cmd === 'current' ? { state: 'unpaired', audio: events.audio.payload } : null), {
+      shouldMockEvents: true,
+    })
+    const tv = await createTv()
+    const onState = vi.fn()
+    const onAudio = vi.fn()
+    tv.subscribe(onState, onAudio)
+    await settle()
+    expect(onState.mock.calls).toEqual([['unpaired']])
+    expect(onAudio.mock.calls).toEqual([[events.audio.payload]])
+  })
+
+  test('ponte: un evento arrivato prima vale più dello stato letto', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    mockIPC((cmd) => (cmd === 'current' ? new Promise((resolve) => (answer = resolve)) : null), {
+      shouldMockEvents: true,
+    })
+    const tv = await createTv()
+    const onState = vi.fn()
+    const stop = tv.subscribe(onState, vi.fn())
+    await settle()
+    await emit(events.state.event, 'connected')
+    answer({ state: 'reconnecting', audio: null })
+    await settle()
+    expect(onState.mock.calls).toEqual([['connected']])
+    stop()
+  })
+
   test('ponte: errori nel formato del contratto', async () => {
     const examples = (types as Record<string, unknown[]>).TvError as TvError[]
     const failing = new Map<string, unknown>()

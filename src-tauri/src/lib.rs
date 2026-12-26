@@ -125,6 +125,7 @@ pub fn commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         bridge::power_off,
         bridge::power_on,
         bridge::cancel_wake,
+        bridge::current,
         bridge::info,
         bridge::load_favorites,
         bridge::save_favorites,

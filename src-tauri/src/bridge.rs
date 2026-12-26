@@ -268,6 +268,17 @@ impl Bridge {
         result
     }
 
+    /// State and audio right now, for a UI that starts listening after the
+    /// session has already sent its first events (or when there is none).
+    pub fn current(&self) -> Value {
+        let inner = lock(&self.inner);
+        let audio = inner
+            .live
+            .as_ref()
+            .and_then(|live| *live.session.watch_audio().borrow());
+        json!({ "state": inner.state(), "audio": audio })
+    }
+
     pub fn info(&self) -> Option<TvInfo> {
         lock(&self.inner).store.tv().map(SavedTv::info)
     }
@@ -443,6 +454,12 @@ pub fn cancel_wake(bridge: State<'_, Bridge>) {
     if let Ok(session) = bridge.session() {
         session.cancel_wake();
     }
+}
+
+/// Not in `contract/`: only the Tauri adapter uses it, inside `subscribe`.
+#[tauri::command]
+pub fn current(bridge: State<'_, Bridge>) -> Value {
+    bridge.current()
 }
 
 #[tauri::command]

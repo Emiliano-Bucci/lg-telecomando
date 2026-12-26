@@ -10,6 +10,9 @@ import type { AudioState, ConnectionState, Favorite, Key, TvApi, TvError, Unsubs
 export const STATE_EVENT = 'tv-state'
 export const AUDIO_EVENT = 'tv-audio'
 
+/** Answer of the `current` command. */
+type Current = { state: ConnectionState; audio: AudioState | null }
+
 /** Turns anything a command rejects with into a `TvError`. */
 export function toTvError(reason: unknown): TvError {
   if (isTvError(reason)) return { code: reason.code, message: reason.message }
@@ -35,15 +38,17 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 }
 
 /** Listens to `event`; the returned function stops it even before `listen` resolves. */
-function on<T>(event: string, handler: (payload: T) => void): Unsubscribe {
+function on<T>(event: string, handler: (payload: T) => void, onReady: () => void): Unsubscribe {
   let active = true
   let unlisten: UnlistenFn | null = null
   listen<T>(event, (message) => {
     if (active) handler(message.payload)
   }).then(
     (fn) => {
-      if (active) unlisten = fn
-      else fn()
+      if (active) {
+        unlisten = fn
+        onReady()
+      } else fn()
     },
     () => {
       // Without the event bridge there is nothing to unsubscribe from.
@@ -84,9 +89,42 @@ export function createTauriTv(): TvApi {
     saveFavorites: (favorites: Favorite[]) => call('save_favorites', { favorites }),
     resume: () => call('resume'),
     subscribe(onState: (state: ConnectionState) => void, onAudio: (audio: AudioState) => void): Unsubscribe {
-      const stopState = on<ConnectionState>(STATE_EVENT, onState)
-      const stopAudio = on<AudioState>(AUDIO_EVENT, onAudio)
+      // Rust connects before the page loads, and with no saved TV it sends no
+      // event at all: once listening, ask for the current state. An event that
+      // arrives in the meantime is newer than the answer.
+      let active = true
+      let gotState = false
+      let gotAudio = false
+      let listening = 0
+      const onReady = () => {
+        if (++listening < 2) return
+        call<Current | null>('current').then(
+          (now) => {
+            if (!active || !now) return
+            if (!gotState) onState(now.state)
+            if (!gotAudio && now.audio) onAudio(now.audio)
+          },
+          () => undefined,
+        )
+      }
+      const stopState = on<ConnectionState>(
+        STATE_EVENT,
+        (state) => {
+          gotState = true
+          onState(state)
+        },
+        onReady,
+      )
+      const stopAudio = on<AudioState>(
+        AUDIO_EVENT,
+        (audio) => {
+          gotAudio = true
+          onAudio(audio)
+        },
+        onReady,
+      )
       return () => {
+        active = false
         stopState()
         stopAudio()
       }
