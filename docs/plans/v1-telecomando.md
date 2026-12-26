@@ -221,7 +221,7 @@ Regole per tutti i task:
   - La scelta tra TV finta e adattatore dipende da `import.meta.env.MODE === 'simulata'`, come già in `src/main.tsx`; `src/dev/` resta com'è. Il test sulla build lancia `vite build` in una cartella temporanea e cerca il nome della TV finta nei file prodotti.
   - test modificabili: src/App.test.tsx, e2e/base.spec.ts
   - screenshot toccati: nessuno
-- [ ] T23 — Progetto Android e firma | tipo: form | file: src-tauri/gen/android/, src-tauri/tauri.conf.json, scripts/, src/android-config.test.ts | dipende da: -
+- [x] T23 — Progetto Android e firma | tipo: form | file: src-tauri/gen/android/, src-tauri/tauri.conf.json, scripts/, src/android-config.test.ts | dipende da: -
   - AC1: QUANDO si legge il manifest Android IL SISTEMA DEVE avere il salvataggio cloud dei dati disattivato e l'orientamento verticale → verifica: unit `android: manifest`
   - AC2: SE manca `keystore.properties` IL SISTEMA DEVE uscire da `scripts/build-apk.sh` con codice diverso da 0 e un messaggio che nomina il file, prima di compilare → verifica: unit `android: la firma non è facoltativa`
   - AC3: QUANDO si lancia `scripts/build-apk.sh --dry-run` IL SISTEMA DEVE stampare la build di rilascio solo per arm64 → verifica: unit `android: build solo arm64`
