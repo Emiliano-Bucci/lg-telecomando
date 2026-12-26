@@ -43,5 +43,7 @@ Su webOS 6.0 `getChannelList` senza canali sintonizzati può chiudere il socket 
 Nomi usati: `UP DOWN LEFT RIGHT ENTER BACK HOME MENU 0`-`9`. `MENU` apre il menu rapido delle impostazioni della TV; un comando che apra direttamente le impostazioni complete non risulta nel codice letto.
 
 ## Accensione e ricerca
-- Wake-on-LAN: 6 byte `FF` più il MAC ripetuto 16 volte, UDP a `255.255.255.255:9`, 3 giri a 100 ms, ai MAC cablato e Wi-Fi salvati alla connessione. Serve l'opzione della TV ("Accensione tramite Wi-Fi" o simile).
+- Wake-on-LAN: 6 byte `FF` più il MAC ripetuto 16 volte, UDP porta 9 a `255.255.255.255`, al broadcast della /24 e all'IP della TV, ogni 2 s finché la TV non è accesa, ai MAC cablato e Wi-Fi riletti a ogni connessione. Serve l'opzione della TV ("Accensione tramite Wi-Fi" o simile).
 - Ricerca: M-SEARCH SSDP a `239.255.255.250:1900` con `ST: urn:lge-com:service:webos-second-screen:1`. Questo ST **non** compare nel codice letto: è da provare; l'indirizzo a mano resta sempre disponibile.
+- Stato di accensione: `com.webos.service.tvpower/power/getPowerState` (`state`, `processing`). Un socket aperto non prova che la TV sia accesa: in standby può restare aperto senza rispondere (visto sulla TV vera), quindi l'app lo controlla ogni 4 s.
+- Tastiera: `com.webos.service.ime/registerRemoteKeyboard` (sottoscrizione, `currentWidget.focus`), `insertText` `{text, replace: 0}`, `deleteCharacters` `{count}`, `sendEnterKey`. Vale solo per i campi con la tastiera di sistema. Non ancora provato sulla TV vera.

@@ -20,6 +20,7 @@ function setup(overrides: Overrides = {}) {
   const tv = overrides.tv ?? createFakeTv({ paired: true })
   const handlers = {
     onOpenNumbers: vi.fn(),
+    onOpenKeyboard: vi.fn(),
     onOpenInputs: vi.fn(),
     onEditFavorites: vi.fn(),
     onAddFavorite: vi.fn(),

@@ -13,7 +13,7 @@ mod manifest;
 pub mod model;
 pub mod session;
 
-pub use commands::{parse_audio, AudioWatch};
+pub use commands::{parse_audio, parse_power, AudioWatch, KeyboardWatch, PowerWatch};
 pub use connection::{
     certificate_fingerprint, connect, CancelToken, Client, ConnectOptions, Error, Session,
     Subscription, Timeouts, POINTER_URI,

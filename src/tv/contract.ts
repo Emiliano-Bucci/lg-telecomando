@@ -98,6 +98,14 @@ export interface TvApi {
   openChannel(id: string): Promise<void>
   listInputs(): Promise<TvInput[]>
   switchInput(id: string): Promise<void>
+  /** Adds text at the cursor of the field open on the TV. */
+  typeText(text: string): Promise<void>
+  /** Deletes `count` characters before the cursor. */
+  deleteText(count: number): Promise<void>
+  /** Enter of the TV keyboard. */
+  submitText(): Promise<void>
+  /** Whether a text field is open on the TV; `null` when it does not say. */
+  textFocus(): Promise<boolean | null>
   powerOff(): Promise<void>
   powerOn(): Promise<void>
   cancelWake(): Promise<void>

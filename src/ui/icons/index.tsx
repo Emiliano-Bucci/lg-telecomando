@@ -73,6 +73,13 @@ const paths = {
       <path d="M4 17l5-4.5 3 2.5 4-4 4.500 4" />
     </>
   ),
+  tastiera: (
+    <>
+      <rect x="2.5" y="5.5" width="19" height="13" rx="3" />
+      <path d="M6.500 9.500h.01M10.200 9.500h.01M13.800 9.500h.01M17.500 9.500h.01" strokeWidth="2.4" />
+      <path d="M8 14.500h8" />
+    </>
+  ),
   canc: <path d="M8 6h12v12H8l-5-6zM11.5 9.5l5 5M16.5 9.5l-5 5" />,
 } satisfies Record<string, ReactNode>
 

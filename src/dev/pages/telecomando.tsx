@@ -35,6 +35,7 @@ export default function Telecomando() {
         audio={audio}
         favorites={FAVORITES}
         onOpenNumbers={noop}
+        onOpenKeyboard={noop}
         onOpenInputs={noop}
         onEditFavorites={noop}
         onAddFavorite={noop}

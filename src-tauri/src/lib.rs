@@ -8,7 +8,7 @@
 pub mod bridge;
 pub mod store;
 
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,8 +23,8 @@ pub use bridge::{Bridge, AUDIO_EVENT, STATE_EVENT};
 pub type DiscoverFn = Arc<dyn Fn() -> Result<Vec<TvInfo>, String> + Send + Sync>;
 /// Where to connect for an address typed or found: `None` when invalid.
 pub type EndpointsFn = Arc<dyn Fn(&str) -> Option<ConnectOptions> + Send + Sync>;
-/// Sends Wake-on-LAN to every known MAC of the TV.
-pub type WakeAllFn = Arc<dyn Fn(&[String]) -> Result<(), String> + Send + Sync>;
+/// Sends Wake-on-LAN to every known MAC of the TV at this address.
+pub type WakeAllFn = Arc<dyn Fn(&[String], &str) -> Result<(), String> + Send + Sync>;
 
 /// How the app reaches the network and the disk.
 #[derive(Clone)]
@@ -68,10 +68,10 @@ impl Backend {
                     .ok()
                     .map(ConnectOptions::new)
             }),
-            wake: Arc::new(|macs: &[String]| {
+            wake: Arc::new(|macs: &[String], address: &str| {
                 let macs: Vec<&str> = macs.iter().map(String::as_str).collect();
-                let target: SocketAddr = webos::wol::WOL_BROADCAST;
-                webos::wol::wake(&macs, target).map_err(|e| e.to_string())
+                let targets = webos::wol::targets(address.trim().parse::<Ipv4Addr>().ok());
+                webos::wol::wake_any(&macs, &targets).map_err(|e| e.to_string())
             }),
             timings: SessionTimings::default(),
         }
@@ -122,6 +122,10 @@ pub fn commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         bridge::open_channel,
         bridge::list_inputs,
         bridge::switch_input,
+        bridge::type_text,
+        bridge::delete_text,
+        bridge::submit_text,
+        bridge::text_focus,
         bridge::power_off,
         bridge::power_on,
         bridge::cancel_wake,

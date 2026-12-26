@@ -29,7 +29,7 @@ const KEYS: [&str; 18] = [
     "6", "7", "8", "9",
 ];
 
-const METHODS: [&str; 23] = [
+const METHODS: [&str; 27] = [
     "discover",
     "pairWith",
     "cancelPairing",
@@ -46,6 +46,10 @@ const METHODS: [&str; 23] = [
     "openChannel",
     "listInputs",
     "switchInput",
+    "typeText",
+    "deleteText",
+    "submitText",
+    "textFocus",
     "powerOff",
     "powerOn",
     "cancelWake",
@@ -147,6 +151,7 @@ fn contract_fixtures_round_trip_in_rust() {
             "listChannels" => round_trip::<Vec<Channel>>(&what, response),
             "listInputs" => round_trip::<Vec<TvInput>>(&what, response),
             "loadFavorites" => round_trip::<Option<Vec<Favorite>>>(&what, response),
+            "textFocus" => round_trip::<Option<bool>>(&what, response),
             _ => assert!(response.is_null(), "{what} must be null"),
         }
     }

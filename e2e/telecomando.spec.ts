@@ -14,7 +14,7 @@ const CROSS = ['Su', 'Giù', 'Sinistra', 'Destra', 'OK']
 // Every key of the `telecomando` artboard, with the seven favorites and Modifica.
 const KEYS: { name: string; exact: boolean }[] = [
   ...CROSS.map((name) => ({ name, exact: true })),
-  ...['Indietro', 'Home', 'Muto', 'Numeri', 'Telecomando', 'App', 'Canali'].map((name) => ({ name, exact: true })),
+  ...['Indietro', 'Home', 'Muto', 'Scrivi', 'Numeri', 'Telecomando', 'App', 'Canali'].map((name) => ({ name, exact: true })),
   ...[
     'Alza il volume',
     'Abbassa il volume',

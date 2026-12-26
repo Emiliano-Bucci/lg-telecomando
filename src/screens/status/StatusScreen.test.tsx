@@ -1,18 +1,16 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
 import { expect, test, vi } from 'vitest'
-import type { AudioState, ConnectionState, TvMethod } from '../../tv/contract'
+import type { ConnectionState, TvMethod } from '../../tv/contract'
 import { createFakeTv, type FakeTv } from '../../tv/fake'
 import { StatusScreen } from './StatusScreen'
-
-const AUDIO: AudioState = { volume: 14, muted: false }
 
 /** Passes the connection state to the screen as the mounted app does: from the TV's notifications. */
 function Harness({ tv, onSearch, onOpenTvInfo }: { tv: FakeTv; onSearch: () => void; onOpenTvInfo: () => void }) {
   const [state, setState] = useState<ConnectionState>(tv.state)
   useEffect(() => tv.subscribe(setState, () => undefined), [tv])
-  return <StatusScreen tv={tv} tvName="TV salotto" state={state} audio={AUDIO} onOpenTvInfo={onOpenTvInfo} onSearch={onSearch} />
+  return <StatusScreen tv={tv} tvName="TV salotto" state={state} onOpenTvInfo={onOpenTvInfo} onSearch={onSearch} />
 }
 
 /** Renders the screen in a fixed state (`live` follows the TV's notifications instead). */
@@ -25,7 +23,7 @@ function setup(state: ConnectionState, live = false) {
     render(<Harness tv={tv} onSearch={onSearch} onOpenTvInfo={onOpenTvInfo} />)
   } else {
     render(
-      <StatusScreen tv={tv} tvName="TV salotto" state={state} audio={AUDIO} onOpenTvInfo={onOpenTvInfo} onSearch={onSearch} />,
+      <StatusScreen tv={tv} tvName="TV salotto" state={state} onOpenTvInfo={onOpenTvInfo} onSearch={onSearch} />,
     )
   }
   return { tv, user, onSearch }
@@ -35,54 +33,32 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
 const callsOf = (tv: FakeTv, method: TvMethod) => tv.calls.filter((c) => c.method === method)
 
-const REMOTE_KEYS = [
-  'Su',
-  'Giù',
-  'Sinistra',
-  'Destra',
-  'OK',
-  'Alza il volume',
-  'Abbassa il volume',
-  'Indietro',
-  'Home',
-  'Muto',
-  'Canale su',
-  'Canale giù',
-  'Numeri',
-  'Impostazioni della TV',
-  'Ingressi',
-  'Spegni la TV',
-]
+test('stati: collegamento', async () => {
+  const { tv, user } = setup('connecting')
+  expect(screen.getByRole('status')).toHaveTextContent('Mi collego alla TV')
+  expect(button('Accendi')).toBeDisabled()
 
-test('stati: riconnessione', async () => {
-  for (const state of ['reconnecting', 'connecting'] as const) {
-    const { tv, user } = setup(state)
+  // No need to wait for the TV to be given up: it can be switched on now.
+  await user.click(button('Accendi la TV'))
+  await waitFor(() => expect(callsOf(tv, 'powerOn')).toHaveLength(1))
+})
 
-    const strip = screen.getByRole('status')
-    expect(strip).toHaveTextContent('Mi ricollego alla TV')
-    expect(strip).toHaveTextContent('I tasti tornano attivi tra poco.')
+test('stati: accensione senza indirizzo della TV', async () => {
+  const { tv, user } = setup('unreachable')
+  tv.fail('powerOn', { code: 'wake_unknown', message: 'x' })
+  await user.click(button('Accendi'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Accendila questa volta con il telecomando LG')
 
-    // The strip takes the place of the favorites.
-    expect(screen.queryByRole('button', { name: /Modifica/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Aggiungi preferito/ })).not.toBeInTheDocument()
-
-    // The keys stay in place, switched off.
-    for (const name of REMOTE_KEYS) expect(button(name)).toBeDisabled()
-    expect(screen.getByText('TV salotto')).toBeInTheDocument()
-
-    await user.click(button('OK'))
-    await user.click(button('Alza il volume'))
-    expect(tv.calls).toEqual([])
-
-    cleanup()
-  }
+  tv.fail('powerOn', { code: 'wake_failed', message: 'x' })
+  await user.click(button('Accendi'))
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('La TV non si è accesa.'))
 })
 
 test('stati: tv spenta', async () => {
   const { tv, user } = setup('off')
 
   expect(screen.getByRole('heading', { name: 'La TV sembra spenta' })).toBeInTheDocument()
-  expect(screen.getByText('Se è già accesa, mi collego da solo appena risponde.')).toBeInTheDocument()
+  expect(screen.getByText(/mi collego da solo/)).toBeInTheDocument()
 
   await user.click(button('Accendi'))
   await waitFor(() => expect(callsOf(tv, 'powerOn')).toHaveLength(1))
@@ -97,7 +73,7 @@ test('stati: accensione', async () => {
 
   expect(screen.getByRole('heading', { name: 'Accendo la TV' })).toBeInTheDocument()
   expect(screen.getByText('Può volerci qualche secondo.')).toBeInTheDocument()
-  expect(button('Attendi')).toBeDisabled()
+  expect(button('Accendi')).toBeDisabled()
 
   await user.click(button('Annulla'))
   await waitFor(() => expect(callsOf(tv, 'cancelWake')).toHaveLength(1))
@@ -112,7 +88,7 @@ test('stati: non raggiungibile', async () => {
   const { tv, user, onSearch } = setup('unreachable')
 
   expect(screen.getByRole('heading', { name: 'La TV non risponde' })).toBeInTheDocument()
-  expect(screen.getByText('Se la TV ha cambiato indirizzo, cercala di nuovo.')).toBeInTheDocument()
+  expect(screen.getByText(/controlla che il telefono sia sul wifi di casa/)).toBeInTheDocument()
 
   await user.click(button('Riprova'))
   await waitFor(() => expect(callsOf(tv, 'resume')).toHaveLength(1))

@@ -9,6 +9,7 @@ import './screens/favorites/favorites.css'
 import { PairingScreen } from './screens/pairing/PairingScreen'
 import { RemoteScreen } from './screens/remote/RemoteScreen'
 import { InputsSheet } from './screens/sheets/InputsSheet'
+import { KeyboardSheet } from './screens/sheets/KeyboardSheet'
 import { NumbersSheet } from './screens/sheets/NumbersSheet'
 import { StatusScreen } from './screens/status/StatusScreen'
 import { TvInfoScreen } from './screens/tv-info/TvInfoScreen'
@@ -193,13 +194,12 @@ export function App({ tv }: Props) {
     )
   } else if (nav.page === 'tv-info') {
     content = <TvInfoScreen tv={tv} state={state} onBack={navigation.close} onForgotten={forgetTv} />
-  } else if (state !== 'connected') {
+  } else if (state !== 'connected' && state !== 'reconnecting') {
     content = (
       <StatusScreen
         tv={tv}
         tvName={name}
         state={state}
-        audio={audio}
         onOpenTvInfo={openTvInfo}
         onSearch={() => navigation.openPage('search')}
       />
@@ -228,6 +228,7 @@ export function App({ tv }: Props) {
             audio={audio}
             favorites={list}
             onOpenNumbers={() => navigation.openSheet('numbers')}
+            onOpenKeyboard={() => navigation.openSheet('keyboard')}
             onOpenInputs={() => navigation.openSheet('inputs')}
             onEditFavorites={editFavorites}
             onAddFavorite={() => navigation.openPage('add-favorite')}
@@ -236,6 +237,7 @@ export function App({ tv }: Props) {
           {nav.sheet === 'numbers' && (
             <NumbersSheet tv={tv} onClose={navigation.close} onOpenChannels={() => navigation.selectTab('channels')} />
           )}
+          {nav.sheet === 'keyboard' && <KeyboardSheet tv={tv} onClose={navigation.close} />}
           {nav.sheet === 'inputs' && <InputsSheet tv={tv} onClose={navigation.close} />}
         </>
       )

@@ -3,7 +3,10 @@
 //! A background task connects with the saved key, follows volume and mute,
 //! and when the socket drops goes to `reconnecting` and tries again, with a
 //! pause between attempts, until the TV answers or the give-up time passes
-//! (`off` when the MAC is known, `unreachable` otherwise). Commands are only
+//! (`off` when the MAC is known, `unreachable` otherwise). An open socket is
+//! not enough to be `connected`: a TV in standby may keep answering, so its
+//! power state decides between `connected` and `off`. While the TV looks off
+//! the task checks silently, now and then, if it is back. Commands are only
 //! accepted while `connected`: otherwise they fail at once, never queued.
 //! A key the TV no longer accepts leads to `unpaired` without showing the
 //! pairing prompt again; a different certificate leads to `unreachable`
@@ -19,7 +22,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
 use tokio::time::{sleep_until, timeout_at, Instant};
 
-use crate::commands::AudioWatch;
+use crate::commands::{AudioWatch, PowerWatch};
 use crate::connection::{connect, CancelToken, Client, ConnectOptions, Error};
 use crate::model::{AudioState, ConnectionState};
 use crate::wol;
@@ -33,14 +36,28 @@ pub struct SessionTimings {
     pub give_up: Duration,
     /// Time the TV has to answer after the Wake-on-LAN packet.
     pub wake: Duration,
+    /// Pause between two Wake-on-LAN packets while the TV is switching on.
+    pub rewake: Duration,
+    /// Pause between two silent checks while the TV looks off: someone may
+    /// have switched it on with its own remote.
+    pub probe: Duration,
+    /// Pause between two checks of an open socket: a TV going to sleep often
+    /// leaves it open, without ever closing it.
+    pub check: Duration,
+    /// Time a TV just switched off from the app may still say it is on.
+    pub settle: Duration,
 }
 
 impl Default for SessionTimings {
     fn default() -> Self {
         Self {
             retry: Duration::from_secs(1),
-            give_up: Duration::from_secs(10),
+            give_up: Duration::from_secs(6),
             wake: Duration::from_secs(40),
+            rewake: Duration::from_secs(2),
+            probe: Duration::from_secs(5),
+            check: Duration::from_secs(4),
+            settle: Duration::from_secs(10),
         }
     }
 }
@@ -97,6 +114,7 @@ enum Control {
     Resume,
     Wake(oneshot::Sender<Result<(), Error>>),
     CancelWake,
+    PowerOff(oneshot::Sender<Result<(), Error>>),
 }
 
 struct Shared {
@@ -106,6 +124,8 @@ struct Shared {
     audio: watch::Sender<Option<AudioState>>,
     credentials: Mutex<Credentials>,
     wake_proven: AtomicBool,
+    /// MAC for Wake-on-LAN, when known.
+    mac: Mutex<Option<String>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -157,15 +177,16 @@ impl TvSession {
                 fingerprint: config.options.fingerprint.clone(),
             }),
             wake_proven: AtomicBool::new(config.wake_proven),
+            mac: Mutex::new(config.mac),
         });
         let (control_tx, control_rx) = mpsc::unbounded_channel();
         let driver = Driver {
             shared: Arc::clone(&shared),
             control: control_rx,
             options: config.options,
-            mac: config.mac,
             timings: config.timings,
             wake,
+            packets: None,
         };
         let task = tokio::spawn(driver.run()).abort_handle();
         let session = TvSession {
@@ -235,6 +256,22 @@ impl TvSession {
         answer.await.unwrap_or(Err(Error::Closed))
     }
 
+    /// The MAC the TV reports, learnt after the pairing.
+    pub fn set_mac(&self, mac: String) {
+        *lock(&self.shared.mac) = Some(mac);
+    }
+
+    /// Switches the TV off: the session is `off` as soon as the TV accepts,
+    /// whether it then closes the socket or keeps it open in standby.
+    pub async fn power_off(&self) -> Result<(), Error> {
+        self.client()?;
+        let (reply, answer) = oneshot::channel();
+        self.control
+            .send(Control::PowerOff(reply))
+            .map_err(|_| Error::Closed)?;
+        answer.await.unwrap_or(Err(Error::Closed))
+    }
+
     /// Stops waiting for the TV to switch on: back to `off`.
     pub fn cancel_wake(&self) {
         let _ = self.control.send(Control::CancelWake);
@@ -253,25 +290,62 @@ impl Drop for TvSession {
 /// What the background task does next.
 enum Phase {
     /// Trying to connect until `deadline`.
-    Down {
-        deadline: Instant,
-        waking: bool,
-        label: ConnectionState,
+    Down(Attempts),
+    /// Connected: waiting for the socket to drop. The TV may be in standby.
+    Up(Link),
+    /// Waiting for the app (resume, wake); with `probe`, checking now and
+    /// then whether the TV is back.
+    Idle {
+        probe: bool,
     },
-    /// Connected: waiting for the socket to drop.
-    Up(Client, AudioWatch),
-    /// Waiting for the app (resume, wake).
-    Idle,
     Exit,
+}
+
+struct Attempts {
+    deadline: Instant,
+    waking: bool,
+    /// State shown meanwhile. `off` and `unreachable` make a single silent
+    /// attempt: the user sees nothing unless the TV answers.
+    label: ConnectionState,
+}
+
+impl Attempts {
+    fn silent(&self) -> bool {
+        !self.waking
+            && matches!(
+                self.label,
+                ConnectionState::Off | ConnectionState::Unreachable
+            )
+    }
+}
+
+struct Link {
+    client: Client,
+    audio: AudioWatch,
+    /// `None` when the TV does not report its power state.
+    power: Option<PowerWatch>,
+    /// Until when a TV in standby may take to switch on.
+    waking: Option<Instant>,
+    /// Until when "on" is not believed, after the app switched the TV off.
+    settling: Option<Instant>,
+}
+
+/// Stops the repeated packets when dropped.
+struct Packets(AbortHandle);
+
+impl Drop for Packets {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
 
 struct Driver {
     shared: Arc<Shared>,
     control: mpsc::UnboundedReceiver<Control>,
     options: ConnectOptions,
-    mac: Option<String>,
     timings: SessionTimings,
     wake: WakeFn,
+    packets: Option<Packets>,
 }
 
 impl Driver {
@@ -279,22 +353,27 @@ impl Driver {
         let mut phase = if self.options.client_key.is_some() {
             self.down(ConnectionState::Connecting)
         } else {
-            Phase::Idle
+            Phase::Idle { probe: false }
         };
         loop {
             phase = match phase {
-                Phase::Down {
-                    deadline,
-                    waking,
-                    label,
-                } => self.connecting(deadline, waking, label).await,
-                Phase::Up(client, audio) => self.connected(client, audio).await,
-                Phase::Idle => match self.control.recv().await {
-                    None => Phase::Exit,
-                    Some(control) => self.idle(control),
-                },
+                Phase::Down(attempts) => self.connecting(attempts).await,
+                Phase::Up(link) => self.connected(link).await,
+                Phase::Idle { probe } => {
+                    let pause = tokio::time::sleep(self.timings.probe);
+                    tokio::select! {
+                        control = self.control.recv() => match control {
+                            None => Phase::Exit,
+                            Some(control) => self.idle(control, probe),
+                        },
+                        _ = pause, if probe => self.down(self.shared.state()),
+                    }
+                }
                 Phase::Exit => break,
             };
+            if self.shared.state() != ConnectionState::Waking {
+                self.packets = None;
+            }
         }
         if let Some(client) = lock(&self.shared.client).take() {
             client.close();
@@ -302,115 +381,124 @@ impl Driver {
     }
 
     fn down(&self, label: ConnectionState) -> Phase {
-        Phase::Down {
+        Phase::Down(Attempts {
             deadline: Instant::now() + self.timings.give_up,
             waking: false,
             label,
-        }
+        })
     }
 
     /// The state when the TV stopped answering.
-    fn gave_up(&self, waking: bool) -> ConnectionState {
-        if !waking && self.mac.is_some() {
+    fn gave_up(&self, attempts: &Attempts) -> ConnectionState {
+        if attempts.silent() {
+            attempts.label
+        } else if !attempts.waking && lock(&self.shared.mac).is_some() {
             ConnectionState::Off
         } else {
             ConnectionState::Unreachable
         }
     }
 
-    fn send_wake(&self) -> Result<(), Error> {
-        let mac = self
-            .mac
-            .as_deref()
-            .ok_or_else(|| Error::WakeFailed("no MAC address saved".to_owned()))?;
-        (self.wake)(mac).map_err(Error::WakeFailed)
+    /// Sends the packet now and again every `rewake`, while the state is
+    /// `waking`: a single one is easily lost over wifi.
+    fn send_wake(&mut self) -> Result<Instant, Error> {
+        let mac = lock(&self.shared.mac).clone().ok_or(Error::WakeUnknown)?;
+        (self.wake)(&mac).map_err(Error::WakeFailed)?;
+        let wake = Arc::clone(&self.wake);
+        let pause = self.timings.rewake;
+        let task = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(pause).await;
+                let _ = wake(&mac);
+            }
+        });
+        self.packets = Some(Packets(task.abort_handle()));
+        self.shared.set(ConnectionState::Waking);
+        Ok(Instant::now() + self.timings.wake)
     }
 
-    fn idle(&mut self, control: Control) -> Phase {
+    fn idle(&mut self, control: Control, probe: bool) -> Phase {
         let unpaired = self.shared.state() == ConnectionState::Unpaired;
         match control {
             Control::Resume if !unpaired => self.down(ConnectionState::Connecting),
             Control::Wake(reply) if !unpaired => match self.send_wake() {
-                Ok(()) => {
-                    self.shared.set(ConnectionState::Waking);
+                Ok(deadline) => {
                     let _ = reply.send(Ok(()));
-                    Phase::Down {
-                        deadline: Instant::now() + self.timings.wake,
+                    Phase::Down(Attempts {
+                        deadline,
                         waking: true,
                         label: ConnectionState::Connecting,
-                    }
+                    })
                 }
                 Err(error) => {
                     let _ = reply.send(Err(error));
-                    Phase::Idle
+                    Phase::Idle { probe }
                 }
             },
-            Control::Wake(reply) => {
+            Control::Wake(reply) | Control::PowerOff(reply) => {
                 let _ = reply.send(Err(Error::NotConnected));
-                Phase::Idle
+                Phase::Idle { probe }
             }
-            Control::Resume | Control::CancelWake => Phase::Idle,
+            Control::Resume | Control::CancelWake => Phase::Idle { probe },
         }
     }
 
     /// Handles the app while an attempt runs or pauses. `Some` ends the attempts.
     fn while_down(
-        &self,
+        &mut self,
         control: Option<Control>,
-        deadline: &mut Instant,
-        waking: &mut bool,
+        attempts: &mut Attempts,
         resumed: &mut bool,
     ) -> Option<Phase> {
         match control {
-            None => Some(Phase::Exit),
+            None => return Some(Phase::Exit),
             Some(Control::Resume) => {
                 *resumed = true;
-                if !*waking {
-                    *deadline = (*deadline).max(Instant::now() + self.timings.give_up);
+                if !attempts.waking {
+                    if attempts.silent() {
+                        // The user asked: from now on the attempts show.
+                        attempts.label = ConnectionState::Connecting;
+                        self.shared.set(attempts.label);
+                    }
+                    attempts.deadline =
+                        attempts.deadline.max(Instant::now() + self.timings.give_up);
                 }
-                None
             }
             Some(Control::CancelWake) => {
-                if *waking {
+                if attempts.waking {
                     self.shared.set(ConnectionState::Off);
-                    Some(Phase::Idle)
-                } else {
-                    None
+                    return Some(Phase::Idle { probe: true });
                 }
             }
             Some(Control::Wake(reply)) => {
-                let result = if *waking {
+                let result = if attempts.waking {
                     Ok(())
                 } else {
-                    self.send_wake().map(|()| {
-                        *waking = true;
-                        *deadline = Instant::now() + self.timings.wake;
-                        self.shared.set(ConnectionState::Waking);
+                    self.send_wake().map(|deadline| {
+                        attempts.waking = true;
+                        attempts.deadline = deadline;
                     })
                 };
                 let _ = reply.send(result);
-                None
+            }
+            Some(Control::PowerOff(reply)) => {
+                let _ = reply.send(Err(Error::NotConnected));
             }
         }
+        None
     }
 
-    async fn connecting(
-        &mut self,
-        mut deadline: Instant,
-        mut waking: bool,
-        label: ConnectionState,
-    ) -> Phase {
+    async fn connecting(&mut self, mut attempts: Attempts) -> Phase {
         loop {
-            if Instant::now() >= deadline {
-                self.shared.set(self.gave_up(waking));
-                return Phase::Idle;
+            if Instant::now() >= attempts.deadline {
+                self.shared.set(self.gave_up(&attempts));
+                return Phase::Idle { probe: true };
             }
-            let trying = if waking {
+            self.shared.set(if attempts.waking {
                 ConnectionState::Waking
             } else {
-                label
-            };
-            self.shared.set(trying);
+                attempts.label
+            });
 
             // A key the TV no longer knows brings up the prompt: drop the
             // socket there, the user pairs again only when asked.
@@ -434,11 +522,9 @@ impl Driver {
             let mut resumed = false;
             let result = loop {
                 tokio::select! {
-                    result = timeout_at(deadline, &mut attempt) => break result,
+                    result = timeout_at(attempts.deadline, &mut attempt) => break result,
                     control = self.control.recv() => {
-                        if let Some(phase) =
-                            self.while_down(control, &mut deadline, &mut waking, &mut resumed)
-                        {
+                        if let Some(phase) = self.while_down(control, &mut attempts, &mut resumed) {
                             return phase;
                         }
                     }
@@ -448,10 +534,6 @@ impl Driver {
             match result {
                 Ok(Ok(session)) => {
                     let client = session.client;
-                    let Ok(audio) = client.watch_audio() else {
-                        client.close();
-                        continue;
-                    };
                     self.options.client_key = Some(session.client_key.clone());
                     {
                         let mut saved = lock(&self.shared.credentials);
@@ -461,24 +543,21 @@ impl Driver {
                             saved.fingerprint = Some(fingerprint);
                         }
                     }
-                    if waking {
-                        self.shared.wake_proven.store(true, Ordering::SeqCst);
+                    if let Some(link) = self.link(client, &attempts).await {
+                        return Phase::Up(link);
                     }
-                    self.shared.set_client(Some(client.clone()));
-                    self.shared.set(ConnectionState::Connected);
-                    return Phase::Up(client, audio);
                 }
                 Ok(Err(Error::Cancelled)) if prompted.load(Ordering::SeqCst) => {
                     self.shared.set(ConnectionState::Unpaired);
-                    return Phase::Idle;
+                    return Phase::Idle { probe: false };
                 }
                 Ok(Err(Error::Refused)) => {
                     self.shared.set(ConnectionState::Unpaired);
-                    return Phase::Idle;
+                    return Phase::Idle { probe: false };
                 }
                 Ok(Err(Error::IdentityChanged)) => {
                     self.shared.set(ConnectionState::Unreachable);
-                    return Phase::Idle;
+                    return Phase::Idle { probe: false };
                 }
                 Ok(Err(_)) | Err(_) => {}
             }
@@ -486,16 +565,17 @@ impl Driver {
                 // The app came back during the attempt: try again now.
                 continue;
             }
+            if attempts.silent() {
+                return Phase::Idle { probe: true };
+            }
 
-            let pause = sleep_until((Instant::now() + self.timings.retry).min(deadline));
+            let pause = sleep_until((Instant::now() + self.timings.retry).min(attempts.deadline));
             tokio::pin!(pause);
             loop {
                 tokio::select! {
                     _ = &mut pause => break,
                     control = self.control.recv() => {
-                        if let Some(phase) =
-                            self.while_down(control, &mut deadline, &mut waking, &mut resumed)
-                        {
+                        if let Some(phase) = self.while_down(control, &mut attempts, &mut resumed) {
                             return phase;
                         }
                         if resumed {
@@ -507,37 +587,181 @@ impl Driver {
         }
     }
 
-    async fn connected(&mut self, client: Client, mut audio: AudioWatch) -> Phase {
+    /// Follows a TV that has just answered: `connected` when it is on, `off`
+    /// (or still `waking`) in standby. `None` when the socket has dropped.
+    async fn link(&mut self, client: Client, attempts: &Attempts) -> Option<Link> {
+        let audio = client.watch_audio().ok();
+        // Older TVs do not know the request: if they answer, they are on.
+        let on = match client.is_on().await {
+            Ok(on) => Some(on),
+            Err(Error::Closed) => {
+                client.close();
+                return None;
+            }
+            Err(_) => None,
+        };
+        let power = match on {
+            Some(_) => client.watch_power().ok(),
+            None => None,
+        };
+        let Some(audio) = audio else {
+            client.close();
+            return None;
+        };
+        let mut link = Link {
+            client: client.clone(),
+            audio,
+            power,
+            waking: attempts.waking.then_some(attempts.deadline),
+            settling: None,
+        };
+        self.shared.set_client(Some(client));
+        self.set_power(&mut link, on.unwrap_or(true));
+        Some(link)
+    }
+
+    /// The TV says it is on or off.
+    fn set_power(&mut self, link: &mut Link, on: bool) {
+        if on && link.settling.is_some_and(|until| Instant::now() < until) {
+            return;
+        }
+        if on {
+            if link.waking.take().is_some() {
+                self.shared.wake_proven.store(true, Ordering::SeqCst);
+            }
+            self.shared.set(ConnectionState::Connected);
+        } else if link.waking.is_none() {
+            self.shared.set(ConnectionState::Off);
+        }
+        if link.waking.is_none() {
+            self.packets = None;
+        }
+    }
+
+    /// When to check the socket next: sooner while the TV is switching on,
+    /// because the socket left from before is probably dead.
+    fn next_check(&self, link: &Link) -> Instant {
+        let pause = if link.waking.is_some() {
+            self.timings.retry
+        } else {
+            self.timings.check
+        };
+        Instant::now() + pause
+    }
+
+    async fn connected(&mut self, mut link: Link) -> Phase {
+        let mut check = self.next_check(&link);
         loop {
+            let waking = link.waking;
             tokio::select! {
-                next = audio.next() => match next {
+                next = link.audio.next() => match next {
                     Ok(state) => {
                         self.shared.audio.send_replace(Some(state));
                     }
                     Err(Error::Closed) => break,
                     Err(_) => {}
                 },
+                next = next_power(&mut link.power) => match next {
+                    Ok(on) => self.set_power(&mut link, on),
+                    Err(Error::Closed) => break,
+                    Err(_) => {}
+                },
+                _ = sleep_until(waking.unwrap_or_else(Instant::now)), if waking.is_some() => {
+                    link.waking = None;
+                    self.packets = None;
+                    self.shared.set(ConnectionState::Unreachable);
+                }
+                _ = sleep_until(check) => {
+                    if !answers(&link.client).await {
+                        break;
+                    }
+                    // Catches a change whose notice was lost or not believed.
+                    if link.power.is_some() {
+                        if let Ok(on) = link.client.is_on().await {
+                            self.set_power(&mut link, on);
+                        }
+                    }
+                    check = self.next_check(&link);
+                }
                 control = self.control.recv() => match control {
                     None => {
-                        client.close();
+                        link.client.close();
                         return Phase::Exit;
                     }
                     Some(Control::Resume) => {
                         // After a pause in background the socket may be dead
                         // without a close: ask the TV something.
-                        if client.audio().await.is_err() {
+                        if !answers(&link.client).await {
                             break;
+                        }
+                        match link.client.is_on().await {
+                            Ok(on) => self.set_power(&mut link, on),
+                            Err(Error::Tv(_)) => self.set_power(&mut link, true),
+                            Err(_) => break,
                         }
                     }
                     Some(Control::Wake(reply)) => {
-                        let _ = reply.send(Ok(()));
+                        let result = if self.shared.state() == ConnectionState::Connected
+                            || link.waking.is_some()
+                        {
+                            Ok(())
+                        } else {
+                            self.send_wake().map(|deadline| {
+                                link.waking = Some(deadline);
+                                link.settling = None;
+                                check = Instant::now();
+                            })
+                        };
+                        let _ = reply.send(result);
                     }
-                    Some(Control::CancelWake) => {}
+                    Some(Control::CancelWake) => {
+                        if link.waking.take().is_some() {
+                            self.packets = None;
+                            self.shared.set(ConnectionState::Off);
+                        }
+                    }
+                    Some(Control::PowerOff(reply)) => {
+                        let result = link.client.power_off().await;
+                        if result.is_ok() {
+                            link.settling = Some(Instant::now() + self.timings.settle);
+                            self.set_power(&mut link, false);
+                        }
+                        let _ = reply.send(result);
+                    }
                 },
             }
         }
-        client.close();
+        link.client.close();
         self.shared.set_client(None);
-        self.down(ConnectionState::Reconnecting)
+        match (link.waking, self.shared.state()) {
+            // Switching on: the TV may drop the standby socket.
+            (Some(deadline), _) => Phase::Down(Attempts {
+                deadline,
+                waking: true,
+                label: ConnectionState::Connecting,
+            }),
+            (None, ConnectionState::Connected) => self.down(ConnectionState::Reconnecting),
+            // Already known to be off: nothing to look for.
+            _ => Phase::Idle { probe: true },
+        }
+    }
+}
+
+/// Longest wait for the answer to a check of the socket.
+const CHECK_WAIT: Duration = Duration::from_secs(2);
+
+/// The TV still answers on this socket, even with an error.
+async fn answers(client: &Client) -> bool {
+    !matches!(
+        timeout_at(Instant::now() + CHECK_WAIT, client.audio()).await,
+        Err(_) | Ok(Err(Error::Timeout | Error::Closed))
+    )
+}
+
+/// Next power state; never ends when the TV does not report it.
+async fn next_power(power: &mut Option<PowerWatch>) -> Result<bool, Error> {
+    match power {
+        Some(power) => power.next().await,
+        None => std::future::pending().await,
     }
 }

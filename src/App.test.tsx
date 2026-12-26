@@ -74,15 +74,20 @@ test('app montata: una schermata per ogni stato', async () => {
   await remoteShown()
   expect(screen.queryByRole('heading', { name: PAIRING_HEADING })).not.toBeInTheDocument()
 
-  for (const state of ['reconnecting', 'connecting'] as const) {
-    setState(tv, state)
-    expect(await screen.findByText('Mi ricollego alla TV')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Spegni la TV' })).toBeDisabled()
+  // A dropped connection: the remote stays where it is, switched off.
+  setState(tv, 'reconnecting')
+  expect(await screen.findByText('Riconnessione')).toBeInTheDocument()
+  for (const name of ['OK', 'Alza il volume', 'Scrivi', 'Netflix', 'Modifica', 'Spegni la TV']) {
+    expect(screen.getByRole('button', { name })).toBeDisabled()
   }
+
+  setState(tv, 'connecting')
+  expect(await screen.findByRole('heading', { name: 'Mi collego alla TV' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Spegni la TV' })).toBeDisabled()
 
   setState(tv, 'off')
   expect(await screen.findByRole('heading', { name: 'La TV sembra spenta' })).toBeInTheDocument()
-  expect(screen.queryByText('Mi ricollego alla TV')).not.toBeInTheDocument()
+  expect(screen.queryByText('Mi collego alla TV')).not.toBeInTheDocument()
 
   setState(tv, 'waking')
   expect(await screen.findByRole('heading', { name: 'Accendo la TV' })).toBeInTheDocument()

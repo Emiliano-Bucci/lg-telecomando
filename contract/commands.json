@@ -148,6 +148,30 @@
     },
     "response": null
   },
+  "typeText": {
+    "command": "type_text",
+    "args": {
+      "text": "il gattopardo"
+    },
+    "response": null
+  },
+  "deleteText": {
+    "command": "delete_text",
+    "args": {
+      "count": 1
+    },
+    "response": null
+  },
+  "submitText": {
+    "command": "submit_text",
+    "args": {},
+    "response": null
+  },
+  "textFocus": {
+    "command": "text_focus",
+    "args": {},
+    "response": true
+  },
   "powerOff": {
     "command": "power_off",
     "args": {},

@@ -1,4 +1,4 @@
-//! Remote control commands: keys, volume, channels, apps, inputs, power off.
+//! Remote control commands: keys, volume, channels, apps, inputs, text, power.
 
 use serde_json::{json, Value};
 
@@ -6,6 +6,8 @@ use crate::connection::{Client, Error, Subscription};
 use crate::model::{AudioState, Key};
 
 const VOLUME_URI: &str = "audio/getVolume";
+const POWER_URI: &str = "com.webos.service.tvpower/power/getPowerState";
+const KEYBOARD_URI: &str = "com.webos.service.ime/registerRemoteKeyboard";
 
 impl Key {
     /// Name of the button on the pointer socket.
@@ -46,6 +48,49 @@ pub fn parse_audio(payload: &Value) -> AudioState {
         .find_map(|field| status[field].as_bool())
         .unwrap_or(false);
     AudioState { volume, muted }
+}
+
+/// Whether the TV is really on. A TV with a quick start answers on the network
+/// even in standby: the open socket alone says nothing.
+/// `{"state":"Active","processing":"Request Power Off"}` is already going off;
+/// a state never seen counts as on.
+pub fn parse_power(payload: &Value) -> bool {
+    let field = |name: &str| payload[name].as_str().unwrap_or_default().to_lowercase();
+    let is_off = |text: &str| {
+        ["standby", "suspend", "power off"]
+            .iter()
+            .any(|off| text.contains(off))
+    };
+    !is_off(&field("state")) && !is_off(&field("processing"))
+}
+
+/// Power changes notified by the TV.
+pub struct PowerWatch {
+    subscription: Subscription,
+}
+
+impl PowerWatch {
+    /// `true` when on: the current state first, then one per change.
+    pub async fn next(&mut self) -> Result<bool, Error> {
+        let payload = self.subscription.next().await?;
+        Ok(parse_power(&payload))
+    }
+}
+
+/// Text fields opened and closed on the TV with the keyboard of the system.
+pub struct KeyboardWatch {
+    subscription: Subscription,
+}
+
+impl KeyboardWatch {
+    /// `true` when a field takes the text: the current state first.
+    /// `None` when the TV does not say.
+    pub async fn next(&mut self) -> Result<Option<bool>, Error> {
+        let payload = self.subscription.next().await?;
+        Ok(payload["currentWidget"]["focus"]
+            .as_bool()
+            .or_else(|| payload["focusChanged"].as_bool()))
+    }
 }
 
 /// Volume and mute changes notified by the TV.
@@ -118,6 +163,49 @@ impl Client {
         }
     }
 
+    /// Whether the TV is on now (see [`parse_power`]).
+    pub async fn is_on(&self) -> Result<bool, Error> {
+        let payload = self.request(POWER_URI, json!({})).await?;
+        Ok(parse_power(&payload))
+    }
+
+    /// Follows the power state.
+    pub fn watch_power(&self) -> Result<PowerWatch, Error> {
+        let subscription = self.subscribe(POWER_URI, json!({}))?;
+        Ok(PowerWatch { subscription })
+    }
+
+    /// Adds text at the cursor of the field open on the TV. Only fields that
+    /// use the keyboard of the system take it.
+    pub async fn type_text(&self, text: &str) -> Result<(), Error> {
+        self.command(
+            "com.webos.service.ime/insertText",
+            json!({ "text": text, "replace": 0 }),
+        )
+        .await
+    }
+
+    /// Deletes this many characters before the cursor.
+    pub async fn delete_text(&self, count: u32) -> Result<(), Error> {
+        self.command(
+            "com.webos.service.ime/deleteCharacters",
+            json!({ "count": count }),
+        )
+        .await
+    }
+
+    /// Enter of the keyboard: starts the search, confirms the field.
+    pub async fn submit_text(&self) -> Result<(), Error> {
+        self.command("com.webos.service.ime/sendEnterKey", json!({}))
+            .await
+    }
+
+    /// Follows the text fields opened on the TV.
+    pub fn watch_keyboard(&self) -> Result<KeyboardWatch, Error> {
+        let subscription = self.subscribe(KEYBOARD_URI, json!({}))?;
+        Ok(KeyboardWatch { subscription })
+    }
+
     /// Volume and mute now.
     pub async fn audio(&self) -> Result<AudioState, Error> {
         let payload = self.request(VOLUME_URI, json!({})).await?;
@@ -141,6 +229,27 @@ mod tests {
             let json = serde_json::to_value(key).expect("serialize");
             assert_eq!(json, key.name());
         }
+    }
+
+    #[test]
+    fn standby_is_off() {
+        for (state, processing, on) in [
+            ("Active", None, true),
+            ("Screen Saver", None, true),
+            ("Screen Off", None, true),
+            ("Active", Some("Request Power Off"), false),
+            ("Active", Some("Request Suspend"), false),
+            ("Active Standby", None, false),
+            ("Suspend", None, false),
+            ("Power Off", None, false),
+        ] {
+            let mut payload = json!({ "returnValue": true, "state": state });
+            if let Some(processing) = processing {
+                payload["processing"] = json!(processing);
+            }
+            assert_eq!(parse_power(&payload), on, "{payload}");
+        }
+        assert!(parse_power(&json!({ "returnValue": true })));
     }
 
     #[test]

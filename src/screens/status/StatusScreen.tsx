@@ -1,39 +1,33 @@
-import { useEffect, useRef, useState } from 'react'
-import type { AudioState, ConnectionState, TvApi } from '../../tv/contract'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { isTvError, type ConnectionState, type TvApi } from '../../tv/contract'
 import { Toast } from '../../ui/feedback/Toast'
 import { Icon } from '../../ui/icons'
 import { Header } from '../remote/Header'
-import { Remote } from '../remote/Remote'
-import '../remote/remote.css'
 import './status.css'
 
 /** How long a notice stays on screen. */
-const NOTICE_MS = 4000
+const NOTICE_MS = 5000
 
 type Props = {
   tv: TvApi
   tvName: string
-  /** `off`, `waking` and `unreachable` show a message; any other state shows the remote switched off. */
+  /** `off`, `waking` and `unreachable` have their own words; any other state is a connection in progress. */
   state: ConnectionState
-  audio: AudioState
   onOpenTvInfo: () => void
   onSearch: () => void
 }
 
 const noop = () => undefined
 
-/** Spinning ring of the artboards; stops with prefers-reduced-motion. */
-function Ring({ size }: { size: number }) {
-  return (
-    <svg className="gira" width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
-      <circle className="anello-fondo" cx="12" cy="12" r="9.5" />
-      <path className="anello-arco" d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5" />
-    </svg>
-  )
-}
+const NOT_ON = 'La TV non si è accesa.'
+const NO_MAC = 'Accendila questa volta con il telecomando LG: l’app imparerà ad accenderla da sola.'
 
-/** What the remote shows while the TV is not connected: reconnecting, off, waking up or unreachable. */
-export function StatusScreen({ tv, tvName, state, audio, onOpenTvInfo, onSearch }: Props) {
+/**
+ * What takes the place of the remote while the TV cannot be used. The disc, the
+ * words and the keys have the same place in every state: from one to the next
+ * only what they say changes.
+ */
+export function StatusScreen({ tv, tvName, state, onOpenTvInfo, onSearch }: Props) {
   const [notice, setNotice] = useState<string | null>(null)
   const mounted = useRef(true)
 
@@ -52,89 +46,56 @@ export function StatusScreen({ tv, tvName, state, audio, onOpenTvInfo, onSearch 
 
   const send = (command: () => Promise<void>, message: string) => {
     setNotice(null)
-    command().catch(() => {
-      if (mounted.current) setNotice(message)
+    command().catch((reason: unknown) => {
+      if (mounted.current) setNotice(isTvError(reason) && reason.code === 'wake_unknown' ? NO_MAC : message)
     })
   }
 
+  const wake = () => send(() => tv.powerOn(), NOT_ON)
   const resume = () => send(() => tv.resume(), 'Non riesco a collegarmi alla TV.')
 
-  let body
+  let title: string
+  let text: string
+  let keys: ReactNode
   if (state === 'off') {
-    body = (
-      <div className="stato-corpo">
-        <div className="stato-msg">
-          <h1>La TV sembra spenta</h1>
-          <p>Se è già accesa, mi collego da solo appena risponde.</p>
-        </div>
-        <button type="button" className="accendi" onClick={() => send(() => tv.powerOn(), 'La TV non si è accesa.')}>
-          <Icon name="power" size={72} stroke={1.9} />
-          Accendi
-        </button>
-        <button type="button" className="stato-sec" onClick={resume}>
-          Riprova a collegarti
-        </button>
-      </div>
+    title = 'La TV sembra spenta'
+    text = 'Tocca il pulsante per accenderla. Se la accendi in un altro modo, mi collego da solo.'
+    keys = (
+      <button type="button" onClick={resume}>
+        Riprova a collegarti
+      </button>
     )
   } else if (state === 'waking') {
-    body = (
-      <div className="stato-corpo">
-        <div className="stato-msg">
-          <h1>Accendo la TV</h1>
-          <p>Può volerci qualche secondo.</p>
-        </div>
-        <button type="button" className="accendi att" disabled>
-          <Ring size={64} />
-          Attendi
-        </button>
-        <button type="button" className="stato-sec" onClick={() => send(() => tv.cancelWake(), "Non riesco a interrompere l'accensione.")}>
-          Annulla
-        </button>
-      </div>
+    title = 'Accendo la TV'
+    text = 'Può volerci qualche secondo.'
+    keys = (
+      <button type="button" onClick={() => send(() => tv.cancelWake(), 'Non riesco a interrompere l’accensione.')}>
+        Annulla
+      </button>
     )
   } else if (state === 'unreachable') {
-    body = (
-      <div className="stato-corpo">
-        <div className="stato-msg">
-          <h1>La TV non risponde</h1>
-          <ul className="stato-lista">
-            <li>Accendila con il telecomando LG o con il tasto sulla TV.</li>
-            <li>Controlla che il telefono sia sul wifi di casa.</li>
-            <li>Se la TV ha cambiato indirizzo, cercala di nuovo.</li>
-          </ul>
-        </div>
-        <button type="button" className="stato-pri" onClick={resume}>
+    title = 'La TV non risponde'
+    text = 'Tocca il pulsante per accenderla. Se è già accesa, controlla che il telefono sia sul wifi di casa.'
+    keys = (
+      <>
+        <button type="button" onClick={resume}>
           Riprova
         </button>
-        <button type="button" className="stato-sec" onClick={onSearch}>
+        <button type="button" onClick={onSearch}>
           Cerca la TV
         </button>
-      </div>
+      </>
     )
   } else {
-    body = (
-      <Remote
-        audio={audio}
-        disabled
-        top={
-          <div className="striscia" role="status">
-            <Ring size={44} />
-            <div>
-              <b>Mi ricollego alla TV</b>
-              <span>I tasti tornano attivi tra poco.</span>
-            </div>
-          </div>
-        }
-        onKey={noop}
-        onVolumeUp={noop}
-        onVolumeDown={noop}
-        onMute={noop}
-        onChannelUp={noop}
-        onChannelDown={noop}
-        onOpenNumbers={noop}
-      />
+    title = 'Mi collego alla TV'
+    text = 'Un momento.'
+    keys = (
+      <button type="button" onClick={wake}>
+        Accendi la TV
+      </button>
     )
   }
+  const canWake = state === 'off' || state === 'unreachable'
 
   return (
     <div className="telecomando">
@@ -147,7 +108,23 @@ export function StatusScreen({ tv, tvName, state, audio, onOpenTvInfo, onSearch 
         onOpenInputs={noop}
         onPowerOff={noop}
       />
-      {body}
+      <div className="stato">
+        <div className="stato-centro">
+          <button type="button" className="disco" aria-label="Accendi" disabled={!canWake} onClick={wake}>
+            <Icon name="power" size={68} stroke={1.8} />
+            {!canWake && (
+              <svg className="gira" viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="48.5" pathLength="100" />
+              </svg>
+            )}
+          </button>
+          <div className="stato-testo" role="status">
+            <h1>{title}</h1>
+            <p>{text}</p>
+          </div>
+        </div>
+        <div className="stato-tasti">{keys}</div>
+      </div>
       {notice && <Toast message={notice} />}
     </div>
   )

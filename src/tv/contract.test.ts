@@ -40,12 +40,13 @@ const responses: Record<string, Guard> = {
   listChannels: listOf(isChannel),
   listInputs: listOf(isTvInput),
   loadFavorites: orNull(listOf(isFavorite)),
+  textFocus: (value: unknown) => value === null || typeof value === 'boolean',
 }
 
 const methods = [
   'discover', 'pairWith', 'cancelPairing', 'forget', 'key', 'volumeUp', 'volumeDown', 'setMute',
   'channelUp', 'channelDown', 'listApps', 'launchApp', 'listChannels', 'openChannel', 'listInputs',
-  'switchInput', 'powerOff', 'powerOn', 'cancelWake', 'info', 'loadFavorites', 'saveFavorites', 'resume',
+  'switchInput', 'typeText', 'deleteText', 'submitText', 'textFocus', 'powerOff', 'powerOn', 'cancelWake', 'info', 'loadFavorites', 'saveFavorites', 'resume',
 ]
 
 const examples = types as Record<string, unknown[]>

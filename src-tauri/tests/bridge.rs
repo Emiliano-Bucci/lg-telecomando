@@ -29,6 +29,10 @@ const QUICK: SessionTimings = SessionTimings {
     retry: Duration::from_millis(50),
     give_up: Duration::from_millis(400),
     wake: Duration::from_secs(3),
+    rewake: Duration::from_secs(60),
+    probe: Duration::from_secs(60),
+    check: Duration::from_secs(60),
+    settle: Duration::from_secs(60),
 };
 
 const WAIT: Duration = Duration::from_secs(5);
@@ -78,7 +82,7 @@ fn options_for(sim: &TvSim) -> ConnectOptions {
 }
 
 fn no_wake() -> WakeAllFn {
-    Arc::new(|_: &[String]| Err("no Wake-on-LAN in this test".to_owned()))
+    Arc::new(|_: &[String], _: &str| Err("no Wake-on-LAN in this test".to_owned()))
 }
 
 /// A backend where each address leads to one simulated TV.
@@ -466,6 +470,10 @@ fn every_contract_command_is_registered() {
         "openChannel",
         "listInputs",
         "switchInput",
+        "textFocus",
+        "typeText",
+        "deleteText",
+        "submitText",
         "info",
         "saveFavorites",
         "loadFavorites",
@@ -505,6 +513,7 @@ fn every_contract_command_is_registered() {
         if name == "pairWith" {
             assert_eq!(response["name"], json!("TV salotto"));
             tv.wait_ready();
+            sim.set_field(Some(""));
         }
         if name == "loadFavorites" {
             assert_eq!(&response, expected);
@@ -512,6 +521,7 @@ fn every_contract_command_is_registered() {
     }
 
     assert_eq!(sim.buttons(), vec!["ENTER".to_owned()]);
+    assert_eq!(sim.submitted(), ["il gattopard"]);
     assert_eq!(sim.foreground_app().as_deref(), Some("netflix"));
     assert_eq!(sim.requests_to("system/turnOff").len(), 1);
     assert_eq!(sim.requests_to("tv/openChannel").len(), 1);
@@ -597,7 +607,7 @@ fn store_keeps_wake_proven() {
     let wake: WakeAllFn = {
         let sim = Arc::clone(&sim);
         let woken = Arc::clone(&woken);
-        Arc::new(move |macs: &[String]| {
+        Arc::new(move |macs: &[String], _: &str| {
             woken.lock().expect("woken").extend(macs.iter().cloned());
             sim.set_offline(false);
             Ok(())
@@ -650,4 +660,55 @@ fn late_ui_reads_the_current_state() {
     wait_until("current state and audio", || {
         restarted.ok("current", json!({})) == expected
     });
+}
+
+#[test]
+fn macs_missing_at_pairing_are_learnt_later() {
+    let dir = temp_dir();
+    let sim = start_sim(sim_config("a8:23:fe:12:34:56", "OLED55C24LA"));
+    sim.set_macs(None, None);
+    let tv = Harness::start(backend(&dir, &[("192.0.2.10", &sim)], no_wake()));
+    tv.pair("192.0.2.10", None);
+    tv.wait_ready();
+    assert_eq!(tv.ok("info", json!({}))["mac"], json!(null));
+    drop(tv);
+
+    sim.set_macs(Some("a8:23:fe:12:34:56"), Some("a8:23:fe:12:34:57"));
+    let restarted = Harness::start(backend(&dir, &[("192.0.2.10", &sim)], no_wake()));
+    wait_until("MACs saved", || {
+        saved_file(&dir)["tv"]["macs"] == json!(["a8:23:fe:12:34:56", "a8:23:fe:12:34:57"])
+    });
+    assert_eq!(
+        restarted.ok("info", json!({}))["mac"],
+        json!("a8:23:fe:12:34:56")
+    );
+}
+
+#[test]
+fn text_goes_to_the_field_open_on_the_tv() {
+    let dir = temp_dir();
+    let sim = start_sim(sim_config("a8:23:fe:12:34:56", "OLED55C24LA"));
+    let tv = Harness::start(backend(&dir, &[("192.0.2.10", &sim)], no_wake()));
+    tv.pair("192.0.2.10", None);
+    tv.wait_ready();
+
+    // No field: the TV says so and refuses the text.
+    assert_eq!(tv.ok("text_focus", json!({})), json!(false));
+    assert!(tv.invoke("type_text", json!({ "text": "x" })).is_err());
+
+    sim.set_field(Some(""));
+    wait_until("field seen", || {
+        tv.ok("text_focus", json!({})) == json!(true)
+    });
+    tv.ok("type_text", json!({ "text": "perchè 🙂" }));
+    tv.ok("delete_text", json!({ "count": 2 }));
+    tv.ok("submit_text", json!({}));
+    assert_eq!(sim.field().as_deref(), Some("perchè"));
+    assert_eq!(sim.submitted(), ["perchè"]);
+    // Asked many times, followed once.
+    assert_eq!(
+        sim.requests_to("com.webos.service.ime/registerRemoteKeyboard")
+            .len(),
+        1
+    );
 }

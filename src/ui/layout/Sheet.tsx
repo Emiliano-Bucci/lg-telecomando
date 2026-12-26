@@ -19,7 +19,9 @@ export function Sheet({ title, onClose, children }: Props) {
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    const first = dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE)
+    const first =
+      dialogRef.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+      dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE)
     ;(first ?? dialogRef.current)?.focus()
 
     function onKey(event: globalThis.KeyboardEvent) {

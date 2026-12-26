@@ -5,6 +5,8 @@ import './remote.css'
 
 type Props = {
   favorites: Favorite[]
+  /** Dims and disables them while the TV is not connected. */
+  disabled?: boolean
   onOpen: (favorite: Favorite) => void
   onEdit: () => void
   onAdd: () => void
@@ -21,7 +23,7 @@ function Picture({ favorite }: { favorite: Favorite }) {
 }
 
 /** Up to seven favorites and Modifica; with none, the box that invites to add one. */
-export function Favorites({ favorites, onOpen, onEdit, onAdd }: Props) {
+export function Favorites({ favorites, disabled = false, onOpen, onEdit, onAdd }: Props) {
   if (favorites.length === 0) {
     return (
       <div className="vuota">
@@ -29,7 +31,7 @@ export function Favorites({ favorites, onOpen, onEdit, onAdd }: Props) {
           <b>Nessun preferito</b>
           Metti qui le app, i canali e gli ingressi che usi di più.
         </p>
-        <button type="button" onClick={onAdd}>
+        <button type="button" disabled={disabled} onClick={onAdd}>
           <Icon name="piu" size={26} stroke={2} />
           Aggiungi preferito
         </button>
@@ -38,14 +40,14 @@ export function Favorites({ favorites, onOpen, onEdit, onAdd }: Props) {
   }
 
   return (
-    <div className="preferiti">
+    <div className={`preferiti${disabled ? ' spento' : ''}`}>
       {favorites.map((favorite) => (
-        <button key={`${favorite.kind}:${favorite.id}`} type="button" className="preferito" onClick={() => onOpen(favorite)}>
+        <button key={`${favorite.kind}:${favorite.id}`} type="button" className="preferito" disabled={disabled} onClick={() => onOpen(favorite)}>
           <Picture favorite={favorite} />
           <span className="preferito-nome">{favorite.title}</span>
         </button>
       ))}
-      <button type="button" className="preferito" onClick={onEdit}>
+      <button type="button" className="preferito" disabled={disabled} onClick={onEdit}>
         <span className="preferito-box" aria-hidden="true">
           <Icon name="matita" size={28} stroke={2} />
         </span>

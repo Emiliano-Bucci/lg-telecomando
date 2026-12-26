@@ -162,6 +162,27 @@ impl Store {
         self.write(next)
     }
 
+    /// Adds the MACs the TV reports now to the saved ones (the TV may report
+    /// only the network in use). Returns all of them.
+    pub fn update_macs(&mut self, reported: &[String]) -> io::Result<Vec<String>> {
+        let Some(tv) = self.data.tv.as_ref() else {
+            return Ok(Vec::new());
+        };
+        let mut updated = tv.clone();
+        for mac in reported {
+            if !updated.macs.iter().any(|m| m.eq_ignore_ascii_case(mac)) {
+                updated.macs.push(mac.clone());
+            }
+        }
+        let macs = updated.macs.clone();
+        if &updated != tv {
+            let mut next = self.data.clone();
+            next.tv = Some(updated);
+            self.write(next)?;
+        }
+        Ok(macs)
+    }
+
     pub fn save_favorites(&mut self, favorites: Vec<Favorite>) -> io::Result<()> {
         let mut next = self.data.clone();
         next.favorites = Some(favorites);

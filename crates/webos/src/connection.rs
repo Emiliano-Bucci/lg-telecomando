@@ -115,8 +115,10 @@ pub enum Error {
     Protocol(String),
     /// The session is not connected now: the command is refused, not queued.
     NotConnected,
-    /// The TV could not be switched on (no MAC saved, packet not sent…).
+    /// The packet that switches the TV on could not be sent.
     WakeFailed(String),
+    /// The TV cannot be switched on: its MAC is not known yet.
+    WakeUnknown,
 }
 
 impl Error {
@@ -133,6 +135,7 @@ impl Error {
             Error::Protocol(_) => "protocol",
             Error::NotConnected => "not_connected",
             Error::WakeFailed(_) => "wake_failed",
+            Error::WakeUnknown => "wake_unknown",
         }
     }
 }
@@ -150,6 +153,7 @@ impl fmt::Display for Error {
             Error::Protocol(message) => write!(f, "unexpected message from the TV: {message}"),
             Error::NotConnected => f.write_str("the TV is not connected now"),
             Error::WakeFailed(reason) => write!(f, "the TV could not be switched on: {reason}"),
+            Error::WakeUnknown => f.write_str("the MAC address of the TV is not known yet"),
         }
     }
 }

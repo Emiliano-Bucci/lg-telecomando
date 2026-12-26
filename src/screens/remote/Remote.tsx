@@ -37,9 +37,10 @@ type Props = {
   onChannelUp: () => void
   onChannelDown: () => void
   onOpenNumbers: () => void
+  onOpenKeyboard: () => void
 }
 
-/** Keys of the remote: cross with OK, volume, Indietro, Home, Muto, channel and Numeri. */
+/** Keys of the remote: cross with OK, volume, Indietro, Home, Muto, channel, Scrivi and Numeri. */
 export function Remote({
   audio,
   disabled = false,
@@ -51,6 +52,7 @@ export function Remote({
   onChannelUp,
   onChannelDown,
   onOpenNumbers,
+  onOpenKeyboard,
 }: Props) {
   return (
     <div className="tele-corpo">
@@ -79,12 +81,15 @@ export function Remote({
         <Key icon="home" label="Home" disabled={disabled} onPress={() => onKey('HOME')} />
         <Key icon="muto" label="Muto" on={audio.muted} disabled={disabled} onPress={() => onMute(!audio.muted)} />
 
-        <div className="canale">
-          <PadKey label="Canale giù" icon="giu" iconSize={32} disabled={disabled} onPress={onChannelDown} />
-          <span>Canale</span>
-          <PadKey label="Canale su" icon="su" iconSize={32} disabled={disabled} onPress={onChannelUp} />
+        <div className="ultima">
+          <div className="canale">
+            <PadKey label="Canale giù" icon="giu" iconSize={32} disabled={disabled} onPress={onChannelDown} />
+            <span>Canale</span>
+            <PadKey label="Canale su" icon="su" iconSize={32} disabled={disabled} onPress={onChannelUp} />
+          </div>
+          <Key icon="tastiera" label="Scrivi" disabled={disabled} onPress={onOpenKeyboard} />
+          <Key icon="num" label="Numeri" disabled={disabled} onPress={onOpenNumbers} />
         </div>
-        <Key icon="num" label="Numeri" disabled={disabled} onPress={onOpenNumbers} />
       </div>
     </div>
   )

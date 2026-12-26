@@ -110,6 +110,34 @@ pub fn wake_with<S: PacketSender>(sender: &mut S, macs: &[&str]) -> Result<(), W
     Ok(())
 }
 
+/// Every way a packet can reach the TV at `address`: the whole network, the
+/// /24 of the TV (a phone may route the first one elsewhere) and the TV itself.
+pub fn targets(address: Option<Ipv4Addr>) -> Vec<SocketAddr> {
+    let mut targets = vec![WOL_BROADCAST];
+    if let Some(ip) = address {
+        let [a, b, c, _] = ip.octets();
+        targets.push((Ipv4Addr::new(a, b, c, 255), WOL_BROADCAST.port()).into());
+        targets.push((ip, WOL_BROADCAST.port()).into());
+    }
+    targets
+}
+
+/// Like [`wake`] towards every target: fine when at least one send works.
+pub fn wake_any(macs: &[&str], targets: &[SocketAddr]) -> Result<(), WolError> {
+    let mut sent = false;
+    let mut failure = None;
+    for target in targets {
+        match wake(macs, *target) {
+            Ok(()) => sent = true,
+            Err(error) => failure = Some(error),
+        }
+    }
+    match failure {
+        Some(error) if !sent => Err(error),
+        _ => Ok(()),
+    }
+}
+
 /// Turns the TV on: one magic packet per MAC, sent over UDP to `target`.
 pub fn wake(macs: &[&str], target: SocketAddr) -> Result<(), WolError> {
     // Validate before opening the socket, so an invalid MAC touches nothing.
@@ -122,6 +150,16 @@ pub fn wake(macs: &[&str], target: SocketAddr) -> Result<(), WolError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn targets_cover_network_and_tv() {
+        assert_eq!(targets(None), vec![WOL_BROADCAST]);
+        let all: Vec<String> = targets(Some(Ipv4Addr::new(192, 0, 2, 10)))
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(all, ["255.255.255.255:9", "192.0.2.255:9", "192.0.2.10:9"]);
+    }
 
     #[test]
     fn parses_both_separators() {

@@ -2,11 +2,11 @@
 
 ## Installare sul telefono (Android 8 o successivo, arm64)
 
-1. Copia `apk/Telecomando-0.1.0.apk` sul telefono (Google Drive, cavo USB, un messaggio a te stesso).
+1. Copia `apk/Telecomando-0.1.1.apk` sul telefono (Google Drive, cavo USB, un messaggio a te stesso).
 2. Aprilo dal telefono. Android chiede di consentire l'installazione da quell'app: consenti e torna indietro.
 3. Tocca Installa. Se Play Protect avvisa che lo sviluppatore è sconosciuto, scegli di installare comunque: l'app non è sul Play Store.
 
-Con il cavo e il debug USB attivo: `. ./android-env.sh && adb install -r apk/Telecomando-0.1.0.apk`.
+Con il cavo e il debug USB attivo: `. ./android-env.sh && adb install -r apk/Telecomando-0.1.1.apk`.
 
 ## Aggiornare
 
@@ -32,5 +32,6 @@ dispositivi mobili o via wifi (il nome della voce cambia con il modello).
 6. **App**: le icone sono quelle vere? Netflix, Disney+, Prime Video, DAZN e YouTube sono tra i preferiti e si aprono?
 7. **Canali e ingressi**: elenco, ricerca, apertura di un canale, cambio di HDMI.
 8. **Preferiti**: aggiungi, togli, riordina, poi riapri l'app: l'ordine deve restare.
-9. **Spegnere e accendere**: spegni dall'app, aspetta un minuto, premi Accendi.
+9. **Spegnere e accendere**: spegni dall'app e lasciala aperta: il pulsante per accendere deve comparire subito. Aspetta un minuto e toccalo. Riprova spegnendo con il telecomando LG.
 10. **Caduta del wifi**: spegni e riaccendi il wifi del telefono: deve ricollegarsi da sola.
+11. **Scrivere**: apri la ricerca della TV, tocca Scrivi e digita: il testo deve comparire sulla TV. Netflix e YouTube di solito accettano solo le frecce.

@@ -8,6 +8,7 @@
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::time::Duration;
 
 use serde_json::{json, Value};
 use tauri::State;
@@ -52,6 +53,12 @@ fn storage_error(error: std::io::Error) -> TvError {
     )
 }
 
+/// Time the TV has to say whether a text field is open.
+const FOCUS_WAIT: Duration = Duration::from_secs(1);
+
+/// Known MACs of the TV, shared with its Wake-on-LAN.
+type Macs = Arc<Mutex<Vec<String>>>;
+
 /// The running session and the tasks that forward its events.
 struct Live {
     session: Arc<TvSession>,
@@ -71,6 +78,9 @@ struct Inner {
     live: Option<Live>,
     /// Pairing in progress, with its number.
     pairing: Option<(u64, CancelToken)>,
+    /// Whether a text field is open on the TV: followed from the first time
+    /// the UI asks until the socket closes.
+    text_focus: Option<watch::Receiver<Option<bool>>>,
     next_pairing: u64,
     /// Changes every time the session is replaced or dropped: events of an
     /// older session are ignored.
@@ -99,6 +109,7 @@ impl Bridge {
             store: Store::open(dir),
             live: None,
             pairing: None,
+            text_focus: None,
             next_pairing: 1,
             generation: 0,
         };
@@ -127,9 +138,16 @@ impl Bridge {
         };
         options.client_key = Some(tv.client_key.clone());
         options.fingerprint = tv.fingerprint.clone();
-        let macs = tv.macs.clone();
+        let macs: Macs = Arc::new(Mutex::new(tv.macs.clone()));
         let wake_all = Arc::clone(&self.backend.wake);
-        let wake: WakeFn = Arc::new(move |_mac: &str| wake_all(&macs));
+        let wake: WakeFn = {
+            let macs = Arc::clone(&macs);
+            let address = tv.address.clone();
+            Arc::new(move |_mac: &str| {
+                let macs = lock(&macs).clone();
+                wake_all(&macs, &address)
+            })
+        };
         let config = SessionConfig {
             options,
             mac: tv.macs.first().cloned(),
@@ -148,6 +166,7 @@ impl Bridge {
             Arc::clone(&self.inner),
             Arc::clone(&self.emit),
             generation,
+            macs,
         ))
         .abort_handle();
         let audio_task = tokio::spawn(follow_audio(session.watch_audio(), Arc::clone(&self.emit)))
@@ -268,6 +287,43 @@ impl Bridge {
         result
     }
 
+    /// Whether a text field is open on the TV; `None` when it does not say.
+    pub async fn text_focus(&self) -> CmdResult<Option<bool>> {
+        let client = self.client()?;
+        let following = lock(&self.inner)
+            .text_focus
+            .clone()
+            .filter(|focus| focus.has_changed().is_ok());
+        let mut focus = match following {
+            Some(focus) => focus,
+            None => {
+                let mut watch_keyboard = client.watch_keyboard()?;
+                let (sender, receiver) = watch::channel(None);
+                lock(&self.inner).text_focus = Some(receiver.clone());
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        match watch_keyboard.next().await {
+                            Ok(focus) => {
+                                sender.send_replace(focus);
+                            }
+                            Err(Error::Closed) => return,
+                            // The TV does not know the request: `None` for
+                            // as long as this connection lasts.
+                            Err(_) => {
+                                sender.send_replace(None);
+                            }
+                        }
+                    }
+                });
+                let mut first = receiver.clone();
+                let _ = tokio::time::timeout(FOCUS_WAIT, first.changed()).await;
+                receiver
+            }
+        };
+        let now = *focus.borrow_and_update();
+        Ok(now)
+    }
+
     /// State and audio right now, for a UI that starts listening after the
     /// session has already sent its first events (or when there is none).
     pub fn current(&self) -> Value {
@@ -303,9 +359,10 @@ impl Bridge {
 async fn follow_state(
     session: Weak<TvSession>,
     mut events: StateEvents,
-    inner: Arc<Mutex<Inner>>,
+    inner_ref: Arc<Mutex<Inner>>,
     emit: EmitFn,
     generation: u64,
+    macs: Macs,
 ) {
     while let Some(state) = events.next().await {
         let saved = if state == ConnectionState::Connected {
@@ -315,7 +372,7 @@ async fn follow_state(
         } else {
             None
         };
-        let mut inner = lock(&inner);
+        let mut inner = lock(&inner_ref);
         if inner.generation != generation {
             return;
         }
@@ -328,6 +385,42 @@ async fn follow_state(
             );
         }
         emit(STATE_EVENT, json!(state));
+        drop(inner);
+        if state == ConnectionState::Connected {
+            tokio::spawn(learn_macs(
+                session.clone(),
+                Arc::clone(&inner_ref),
+                generation,
+                Arc::clone(&macs),
+            ));
+        }
+    }
+}
+
+/// Reads the MACs again at every connection: at the pairing the TV may not
+/// have told them, and without them it cannot be switched on.
+async fn learn_macs(
+    session: Weak<TvSession>,
+    inner: Arc<Mutex<Inner>>,
+    generation: u64,
+    macs: Macs,
+) {
+    let Some(client) = session.upgrade().and_then(|s| s.client().ok()) else {
+        return;
+    };
+    let Ok(details) = client.details().await else {
+        return;
+    };
+    let mut inner = lock(&inner);
+    if inner.generation != generation {
+        return;
+    }
+    let Ok(known) = inner.store.update_macs(&details.macs()) else {
+        return;
+    };
+    if let (Some(first), Some(session)) = (known.first(), session.upgrade()) {
+        session.set_mac(first.clone());
+        *lock(&macs) = known;
     }
 }
 
@@ -438,7 +531,28 @@ pub async fn switch_input(bridge: State<'_, Bridge>, id: String) -> CmdResult<()
 
 #[tauri::command]
 pub async fn power_off(bridge: State<'_, Bridge>) -> CmdResult<()> {
-    Ok(bridge.client()?.power_off().await?)
+    let session = bridge.session()?;
+    Ok(session.power_off().await?)
+}
+
+#[tauri::command]
+pub async fn type_text(bridge: State<'_, Bridge>, text: String) -> CmdResult<()> {
+    Ok(bridge.client()?.type_text(&text).await?)
+}
+
+#[tauri::command]
+pub async fn delete_text(bridge: State<'_, Bridge>, count: u32) -> CmdResult<()> {
+    Ok(bridge.client()?.delete_text(count).await?)
+}
+
+#[tauri::command]
+pub async fn submit_text(bridge: State<'_, Bridge>) -> CmdResult<()> {
+    Ok(bridge.client()?.submit_text().await?)
+}
+
+#[tauri::command]
+pub async fn text_focus(bridge: State<'_, Bridge>) -> CmdResult<Option<bool>> {
+    bridge.text_focus().await
 }
 
 /// Sends Wake-on-LAN; the session reports `waking` and then `connected`

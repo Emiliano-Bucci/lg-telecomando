@@ -41,6 +41,8 @@ export interface FakeTv extends TvApi {
   readonly calls: readonly FakeCall[]
   readonly state: ConnectionState
   readonly audio: AudioState
+  /** Text in the field open on the TV; `null` when none is open. */
+  readonly field: string | null
   /** From now on `method` rejects with `error`. */
   fail(method: TvMethod, error?: TvError): void
   /** `method` works again. */
@@ -48,6 +50,8 @@ export interface FakeTv extends TvApi {
   /** Moves to a state and notifies subscribers, as the TV would. */
   setState(state: ConnectionState): void
   setAudio(audio: AudioState): void
+  /** Opens a text field on the TV, or closes it with `null`. */
+  setField(text: string | null): void
 }
 
 const icon = (letter: string, color: string): string =>
@@ -122,6 +126,13 @@ export function createFakeTv(options: FakeTvOptions = {}): FakeTv {
   let inputs = (options.inputs ?? FAKE_INPUTS).map((i) => ({ ...i }))
   let favorites: Favorite[] | null = options.favorites ? clone(options.favorites) : null
   let channelIndex = 0
+  let field: string | null = ''
+
+  /** The open field, or the error of a TV without one. */
+  function openField(): string {
+    if (field === null) throw { ...DEFAULT_ERROR }
+    return field
+  }
 
   const calls: FakeCall[] = []
   const failures = new Map<TvMethod, TvError>()
@@ -169,6 +180,12 @@ export function createFakeTv(options: FakeTvOptions = {}): FakeTv {
     },
     get audio() {
       return { ...audio }
+    },
+    get field() {
+      return field
+    },
+    setField(text) {
+      field = text
     },
     fail(method, error = DEFAULT_ERROR) {
       failures.set(method, { ...error })
@@ -219,6 +236,16 @@ export function createFakeTv(options: FakeTvOptions = {}): FakeTv {
       command('switchInput', [id], () => {
         inputs = inputs.map((i) => ({ ...i, active: i.id === id }))
       }),
+    typeText: (text) =>
+      command('typeText', [text], () => {
+        field = openField() + text
+      }),
+    deleteText: (count) =>
+      command('deleteText', [count], () => {
+        field = Array.from(openField()).slice(0, -count).join('')
+      }),
+    submitText: () => command('submitText', [], () => void openField()),
+    textFocus: () => command('textFocus', [], () => field !== null),
     powerOff: () => command('powerOff', [], () => setState('off')),
     powerOn: () =>
       command('powerOn', [], () => {

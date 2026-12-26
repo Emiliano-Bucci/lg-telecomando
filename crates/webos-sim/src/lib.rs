@@ -174,6 +174,8 @@ pub struct SimConfig {
     pub model_name: Option<String>,
     pub wired_mac: Option<String>,
     pub wifi_mac: Option<String>,
+    /// Power state reported; `None` when the TV does not know the request.
+    pub power: Option<String>,
     pub faults: Vec<Fault>,
 }
 
@@ -206,6 +208,7 @@ impl Default for SimConfig {
             model_name: Some("OLED55C34LA".to_owned()),
             wired_mac: Some("a8:23:fe:01:02:03".to_owned()),
             wifi_mac: Some("a8:23:fe:01:02:04".to_owned()),
+            power: Some("Active".to_owned()),
             faults: Vec::new(),
         }
     }
@@ -250,6 +253,8 @@ struct Conn {
     tx: mpsc::UnboundedSender<Out>,
     registered: bool,
     volume_subs: Vec<String>,
+    power_subs: Vec<String>,
+    keyboard_subs: Vec<String>,
     held_reply: Option<String>,
     buttons: usize,
 }
@@ -270,6 +275,10 @@ struct State {
     model_name: Option<String>,
     wired_mac: Option<String>,
     wifi_mac: Option<String>,
+    power: Option<String>,
+    /// Text of the field open on the TV, if any.
+    field: Option<String>,
+    submitted: Vec<String>,
     faults: Vec<Fault>,
     buttons: Vec<String>,
     requests: Vec<RecordedRequest>,
@@ -365,6 +374,14 @@ impl State {
                 let _ = conn.tx.send(Out::Text(msg.to_string()));
             }
         }
+    }
+
+    fn keyboard_payload(&self) -> Value {
+        json!({
+            "returnValue": true,
+            "subscribed": true,
+            "currentWidget": { "focus": self.field.is_some(), "contentType": "text" },
+        })
     }
 
     fn launch_points(&self, tls: bool, http_port: u16) -> Value {
@@ -510,6 +527,9 @@ impl TvSim {
             model_name: config.model_name,
             wired_mac: config.wired_mac,
             wifi_mac: config.wifi_mac,
+            power: config.power,
+            field: None,
+            submitted: Vec::new(),
             faults: config.faults,
             buttons: Vec::new(),
             requests: Vec::new(),
@@ -670,6 +690,46 @@ impl TvSim {
         st.push_volume();
     }
 
+    /// Changes the power state, notifying subscribers. The sockets stay open, as in a quick start standby.
+    pub fn set_power(&self, power: &str) {
+        let mut st = self.shared.state();
+        st.power = Some(power.to_owned());
+        let payload = json!({ "returnValue": true, "subscribed": true, "state": power });
+        for conn in &st.conns {
+            for sub in &conn.power_subs {
+                let _ = conn.tx.send(Out::Text(reply(sub, payload.clone())));
+            }
+        }
+    }
+
+    /// Opens a text field with this text, or closes it, notifying subscribers.
+    pub fn set_field(&self, text: Option<&str>) {
+        let mut st = self.shared.state();
+        st.field = text.map(str::to_owned);
+        let payload = st.keyboard_payload();
+        for conn in &st.conns {
+            for sub in &conn.keyboard_subs {
+                let _ = conn.tx.send(Out::Text(reply(sub, payload.clone())));
+            }
+        }
+    }
+
+    /// Text in the open field.
+    pub fn field(&self) -> Option<String> {
+        self.shared.state().field.clone()
+    }
+
+    /// Texts confirmed with Enter.
+    pub fn submitted(&self) -> Vec<String> {
+        self.shared.state().submitted.clone()
+    }
+
+    pub fn set_macs(&self, wired: Option<&str>, wifi: Option<&str>) {
+        let mut st = self.shared.state();
+        st.wired_mac = wired.map(str::to_owned);
+        st.wifi_mac = wifi.map(str::to_owned);
+    }
+
     pub fn set_volume_format(&self, format: VolumeFormat) {
         self.shared.state().volume_format = format;
     }
@@ -804,6 +864,8 @@ where
             tx: tx.clone(),
             registered: false,
             volume_subs: Vec::new(),
+            power_subs: Vec::new(),
+            keyboard_subs: Vec::new(),
             held_reply: None,
             buttons: 0,
         });
@@ -1024,6 +1086,15 @@ fn handle_request(
                 conn.volume_subs.push(id.to_owned());
             }
         }
+        if kind == "subscribe" {
+            if let Some(conn) = st.conn(conn_id) {
+                if path.ends_with("/getPowerState") {
+                    conn.power_subs.push(id.to_owned());
+                } else if path.ends_with("/registerRemoteKeyboard") {
+                    conn.keyboard_subs.push(id.to_owned());
+                }
+            }
+        }
         match answer(shared, &mut st, path, &payload) {
             Ok(mut body) => {
                 if kind == "subscribe" {
@@ -1107,6 +1178,29 @@ fn answer(shared: &Shared, st: &mut State, path: &str, payload: &Value) -> Resul
             let input = payload["inputId"].as_str().unwrap_or_default();
             if !st.inputs.iter().any(|i| i.id == input) {
                 return Err("404 input not found".to_owned());
+            }
+            Ok(ok())
+        }
+        "com.webos.service.tvpower/power/getPowerState" => match &st.power {
+            Some(state) => Ok(json!({ "returnValue": true, "state": state })),
+            None => Err("404 no such service or method".to_owned()),
+        },
+        "com.webos.service.ime/registerRemoteKeyboard" => Ok(st.keyboard_payload()),
+        "com.webos.service.ime/insertText"
+        | "com.webos.service.ime/deleteCharacters"
+        | "com.webos.service.ime/sendEnterKey" => {
+            let Some(field) = &mut st.field else {
+                return Err("500 no text field".to_owned());
+            };
+            if path.ends_with("insertText") {
+                field.push_str(payload["text"].as_str().unwrap_or_default());
+            } else if path.ends_with("deleteCharacters") {
+                for _ in 0..payload["count"].as_u64().unwrap_or(0) {
+                    field.pop();
+                }
+            } else {
+                let text = field.clone();
+                st.submitted.push(text);
             }
             Ok(ok())
         }

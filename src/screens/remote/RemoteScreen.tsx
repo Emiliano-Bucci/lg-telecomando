@@ -18,6 +18,7 @@ type Props = {
   audio: AudioState
   favorites: Favorite[]
   onOpenNumbers: () => void
+  onOpenKeyboard: () => void
   onOpenInputs: () => void
   onEditFavorites: () => void
   onAddFavorite: () => void
@@ -40,6 +41,7 @@ export function RemoteScreen({
   audio,
   favorites,
   onOpenNumbers,
+  onOpenKeyboard,
   onOpenInputs,
   onEditFavorites,
   onAddFavorite,
@@ -75,6 +77,9 @@ export function RemoteScreen({
     })
   }
 
+  // The connection dropped for a moment: everything stays in place, switched off.
+  const disabled = state !== 'connected'
+
   const key = (k: TvKey) => send(() => tv.key(k))
 
   return (
@@ -82,6 +87,7 @@ export function RemoteScreen({
       <Header
         name={tvName}
         state={state}
+        disabled={disabled}
         onOpenTvInfo={onOpenTvInfo}
         onOpenSettings={() => key('MENU')}
         onOpenInputs={onOpenInputs}
@@ -89,8 +95,10 @@ export function RemoteScreen({
       />
       <Remote
         audio={audio}
+        disabled={disabled}
         top={
           <Favorites
+            disabled={disabled}
             favorites={favorites}
             onOpen={(favorite) => send(() => openFavorite(tv, favorite), `La TV non ha aperto ${favorite.title}.`, true)}
             onEdit={onEditFavorites}
@@ -104,6 +112,7 @@ export function RemoteScreen({
         onChannelUp={() => send(() => tv.channelUp())}
         onChannelDown={() => send(() => tv.channelDown())}
         onOpenNumbers={onOpenNumbers}
+        onOpenKeyboard={onOpenKeyboard}
       />
       {notice && <Toast message={notice.message} actionLabel={notice.retry ? 'Riprova' : undefined} onAction={notice.retry} />}
     </div>

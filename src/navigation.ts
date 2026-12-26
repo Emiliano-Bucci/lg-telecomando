@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Tab } from './ui/layout/TabBar'
 
 export type Page = 'favorites' | 'add-favorite' | 'tv-info' | 'search'
-export type SheetName = 'numbers' | 'inputs'
+export type SheetName = 'numbers' | 'inputs' | 'keyboard'
 
 export interface Nav {
   tab: Tab
