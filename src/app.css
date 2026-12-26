@@ -1,0 +1,2 @@
+/* The app fills the phone screen: every screen is a column, the tab bar at the bottom (as in src/dev/pages). */
+.app { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }

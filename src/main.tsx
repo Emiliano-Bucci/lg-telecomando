@@ -3,6 +3,7 @@ import './tokens.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { createTv } from './tv/index'
 
 const root = createRoot(document.getElementById('root')!)
 const page = import.meta.env.MODE === 'simulata' ? new URLSearchParams(location.search).get('pagina') : null
@@ -13,5 +14,6 @@ if (import.meta.env.MODE === 'simulata' && page) {
   const Page = await loadPage(page)
   root.render(<StrictMode><Page /></StrictMode>)
 } else {
-  root.render(<StrictMode><App /></StrictMode>)
+  const tv = await createTv()
+  root.render(<StrictMode><App tv={tv} /></StrictMode>)
 }

@@ -207,7 +207,7 @@ Regole per tutti i task:
   - AC4: QUANDO si annulla IL SISTEMA DEVE lasciare tutto com'era → verifica: unit `la tua tv: annulla`
   - Artboard: `impostazioni`, `dimentica`.
   - screenshot toccati: nessuno
-- [ ] T22 — Montaggio dell'app | tipo: form | file: src/App.tsx, src/App.test.tsx, src/main.tsx, src/navigation.ts, src/navigation.test.ts, e2e/percorsi.spec.ts, e2e/base.spec.ts, src/tv/index.ts, src/build.test.ts | dipende da: T9, T12, T15, T14, T18, T19, T20, T21 | dopo: T8
+- [x] T22 — Montaggio dell'app | tipo: form | file: src/App.tsx, src/App.test.tsx, src/main.tsx, src/navigation.ts, src/navigation.test.ts, e2e/percorsi.spec.ts, e2e/base.spec.ts, src/tv/index.ts, src/build.test.ts | dipende da: T9, T12, T15, T14, T18, T19, T20, T21 | dopo: T8
   - AC1: QUANDO cambia lo stato della connessione IL SISTEMA DEVE mostrare la schermata di quello stato → verifica: unit `app montata: una schermata per ogni stato`
   - AC2: QUANDO l'app torna visibile IL SISTEMA DEVE chiedere la ripresa della connessione una volta → verifica: unit `app montata: ripresa in primo piano`
   - AC3: QUANDO arriva un `popstate` IL SISTEMA DEVE chiudere prima il foglio, poi la pagina, poi tornare al Telecomando → verifica: unit `navigazione: indietro del telefono`
