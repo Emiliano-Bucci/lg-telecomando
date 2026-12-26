@@ -138,7 +138,7 @@ Regole per tutti i task:
   - `Header` e `Remote` ricevono stato e tasti spenti come proprietà, e un contenuto al posto dei preferiti: servono a T15.
   - Pagina isolata per il browser: `src/dev/pages/telecomando.tsx`, aperta con `/?pagina=telecomando`.
   - screenshot toccati: nessuno
-- [ ] T14 — Fogli Numeri e Ingressi | tipo: ui | file: src/screens/sheets/ | dipende da: T1, T10, T11
+- [x] T14 — Fogli Numeri e Ingressi | tipo: ui | file: src/screens/sheets/ | dipende da: T1, T10, T11
   - AC1: QUANDO si tocca una cifra o OK nel foglio Numeri IL SISTEMA DEVE inviare quel tasto e lasciare aperto il foglio → verifica: unit `numeri: invia le cifre`
   - AC2: QUANDO si tocca Canali nel foglio Numeri IL SISTEMA DEVE chiuderlo e aprire la scheda Canali → verifica: unit `numeri: porta ai canali`
   - AC3: QUANDO si apre il foglio Ingressi IL SISTEMA DEVE mostrare quelli letti dalla TV con quello in uso → verifica: unit `ingressi: elenco con quello in uso`

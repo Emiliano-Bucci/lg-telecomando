@@ -1,0 +1,13 @@
+/* Numeri and Ingressi sheets, from design/style.css ("numeri" and "ingressi" artboards). */
+.tast { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.foglio .tast button {
+  height: 88px; border-radius: 26px; background: var(--tasto-alto);
+  font-size: 36px; font-weight: 600;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.foglio .tast .t { font-size: 15px; gap: 4px; background: var(--tasto); }
+.foglio .tast .oro { background: var(--primario); color: var(--su-primario); font-size: 28px; }
+
+.ingressi .riga .ora { color: var(--primario); font-size: 15px; font-weight: 600; font-style: normal; }
+.ingressi-attesa { display: grid; place-items: center; min-height: 144px; }
