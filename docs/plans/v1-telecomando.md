@@ -48,7 +48,7 @@ Regole per tutti i task:
   - AC11: QUANDO si annulla l'abbinamento IL SISTEMA DEVE chiudere il socket e non restituire nessuna chiave → verifica: test `cancelled_pairing_yields_no_key`
   - Tempi configurabili: 3 s per la connessione, 5 s per una richiesta, 130 s per la conferma. Nei test si accorciano.
   - TLS con rustls: niente OpenSSL, che complica la build Android. Nessun log con la chiave.
-- [ ] T4 — Comandi: tasti, volume, canali, ingressi, spegnimento | tipo: device | file: crates/webos/src/, crates/webos/tests/commands.rs, crates/webos-sim/ | dipende da: T3
+- [x] T4 — Comandi: tasti, volume, canali, ingressi, spegnimento | tipo: device | file: crates/webos/src/, crates/webos/tests/commands.rs, crates/webos-sim/ | dipende da: T3
   - AC1: QUANDO si preme un tasto IL SISTEMA DEVE inviarlo sul socket dei tasti nel formato della TV → verifica: test `sends_buttons_on_pointer_socket`
   - AC2: SE il socket dei tasti si è chiuso IL SISTEMA DEVE riaprirlo e inviare il tasto una volta sola → verifica: test `reopens_pointer_socket_once`
   - AC3: QUANDO cambia il volume sulla TV IL SISTEMA DEVE notificare volume e muto in entrambi i formati di risposta → verifica: test `reads_both_volume_formats`

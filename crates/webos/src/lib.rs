@@ -2,12 +2,15 @@
 
 use std::net::Ipv4Addr;
 
+pub mod commands;
 pub mod connection;
 mod manifest;
 pub mod model;
 
+pub use commands::{parse_audio, AudioWatch};
 pub use connection::{
-    certificate_fingerprint, connect, CancelToken, Client, ConnectOptions, Error, Session, Timeouts,
+    certificate_fingerprint, connect, CancelToken, Client, ConnectOptions, Error, Session,
+    Subscription, Timeouts, POINTER_URI,
 };
 
 /// Addresses to try, in order: TLS first, then the plain fallback of older TVs.

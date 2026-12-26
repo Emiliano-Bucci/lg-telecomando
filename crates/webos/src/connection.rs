@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{FutureExt, SinkExt, StreamExt};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
@@ -235,7 +235,7 @@ where
     let (mut ws, fingerprint) = open(options).await?;
     let client_key = register(&mut ws, options, on_state).await?;
     Ok(Session {
-        client: Client::start(ws, options.timeouts.request),
+        client: Client::start(ws, options.timeouts, fingerprint.clone()),
         client_key,
         fingerprint,
     })
@@ -516,13 +516,53 @@ type Reply = oneshot::Sender<Result<Value, Error>>;
 struct Pending {
     open: bool,
     waiting: HashMap<String, Reply>,
+    /// Subscriptions: every reply with this id goes to the channel.
+    subscriptions: HashMap<String, mpsc::UnboundedSender<Result<Value, Error>>>,
 }
 
 struct Inner {
     tx: mpsc::UnboundedSender<Command>,
     pending: Arc<Mutex<Pending>>,
     next_id: AtomicU64,
-    request_timeout: Duration,
+    timeouts: Timeouts,
+    /// Pinned certificate, also checked on a `wss` pointer socket.
+    fingerprint: Option<String>,
+    /// Second socket for the buttons, opened at the first key.
+    pointer: tokio::sync::Mutex<Option<Ws>>,
+}
+
+/// URI that returns the address of the pointer (buttons) socket.
+pub const POINTER_URI: &str = "ssap://com.webos.service.networkinput/getPointerInputSocket";
+
+/// Replies to a subscription, in order. Ends with [`Error::Closed`].
+pub struct Subscription {
+    rx: mpsc::UnboundedReceiver<Result<Value, Error>>,
+}
+
+impl Subscription {
+    /// Next reply (the first one is the current state).
+    pub async fn next(&mut self) -> Result<Value, Error> {
+        self.rx.recv().await.unwrap_or(Err(Error::Closed))
+    }
+}
+
+fn ssap(uri: &str) -> String {
+    if uri.starts_with("ssap://") {
+        uri.to_owned()
+    } else {
+        format!("ssap://{uri}")
+    }
+}
+
+/// The TV closed this socket (or it broke): checked without waiting.
+fn is_dead(ws: &mut Ws) -> bool {
+    loop {
+        match ws.next().now_or_never() {
+            None => return false,
+            Some(Some(Ok(Message::Close(_)))) | Some(Some(Err(_))) | Some(None) => return true,
+            Some(Some(Ok(_))) => {}
+        }
+    }
 }
 
 /// Sends requests on a registered socket; each reply is matched by its id.
@@ -539,11 +579,12 @@ fn lock(pending: &Mutex<Pending>) -> MutexGuard<'_, Pending> {
 }
 
 impl Client {
-    fn start(ws: Ws, request_timeout: Duration) -> Client {
+    fn start(ws: Ws, timeouts: Timeouts, fingerprint: Option<String>) -> Client {
         let (tx, rx) = mpsc::unbounded_channel();
         let pending = Arc::new(Mutex::new(Pending {
             open: true,
             waiting: HashMap::new(),
+            subscriptions: HashMap::new(),
         }));
         tokio::spawn(pump(ws, rx, Arc::clone(&pending)));
         Client {
@@ -551,14 +592,97 @@ impl Client {
                 tx,
                 pending,
                 next_id: AtomicU64::new(1),
-                request_timeout,
+                timeouts,
+                fingerprint,
+                pointer: tokio::sync::Mutex::new(None),
             }),
+        }
+    }
+
+    fn next_id(&self, prefix: &str) -> String {
+        let n = self.inner.next_id.fetch_add(1, Ordering::Relaxed);
+        format!("{prefix}_{n}")
+    }
+
+    /// Subscribes to a URI (`ssap://` is added when missing): the TV sends
+    /// the current value, then one reply per change.
+    pub fn subscribe(&self, uri: &str, payload: Value) -> Result<Subscription, Error> {
+        let id = self.next_id("sub");
+        let (sub_tx, rx) = mpsc::unbounded_channel();
+        {
+            let mut pending = lock(&self.inner.pending);
+            if !pending.open {
+                return Err(Error::Closed);
+            }
+            pending.subscriptions.insert(id.clone(), sub_tx);
+        }
+        let message =
+            json!({ "id": id, "type": "subscribe", "uri": ssap(uri), "payload": payload });
+        if self
+            .inner
+            .tx
+            .send(Command::Text(message.to_string()))
+            .is_err()
+        {
+            lock(&self.inner.pending).subscriptions.remove(&id);
+            return Err(Error::Closed);
+        }
+        Ok(Subscription { rx })
+    }
+
+    /// Sends a button on the pointer socket, opening it when missing. A socket
+    /// the TV has closed is reopened once and the button sent once.
+    pub(crate) async fn send_button(&self, name: &str) -> Result<(), Error> {
+        let text = format!("type:button\nname:{name}\n\n");
+        let mut pointer = self.inner.pointer.lock().await;
+        if pointer.as_mut().is_some_and(is_dead) {
+            *pointer = None;
+        }
+        let mut fresh = false;
+        loop {
+            let ws = match pointer.as_mut() {
+                Some(ws) => ws,
+                None => {
+                    fresh = true;
+                    pointer.insert(self.open_pointer().await?)
+                }
+            };
+            if ws.send(Message::Text(text.clone().into())).await.is_ok() {
+                return Ok(());
+            }
+            *pointer = None;
+            if fresh {
+                return Err(Error::Closed);
+            }
+        }
+    }
+
+    async fn open_pointer(&self) -> Result<Ws, Error> {
+        let reply = self.request(POINTER_URI, json!({})).await?;
+        let url = reply["socketPath"]
+            .as_str()
+            .filter(|url| !url.is_empty())
+            .ok_or_else(|| Error::Protocol("pointer socket without socketPath".to_owned()))?;
+        let limit = self.inner.timeouts.connect;
+        let opened = if url.starts_with("wss://") {
+            timeout(limit, async {
+                open_secure(url, &self.inner.fingerprint)
+                    .await
+                    .map(|(ws, _)| ws)
+            })
+            .await
+        } else {
+            timeout(limit, open_plain(url)).await
+        };
+        match opened {
+            Ok(result) => result,
+            Err(_) => Err(Error::Timeout),
         }
     }
 
     /// Sends a request (`ssap://` is added when missing) and waits for its reply.
     pub async fn request(&self, uri: &str, payload: Value) -> Result<Value, Error> {
-        let id = format!("req_{}", self.inner.next_id.fetch_add(1, Ordering::Relaxed));
+        let id = self.next_id("req");
         let (reply_tx, reply_rx) = oneshot::channel();
         {
             let mut pending = lock(&self.inner.pending);
@@ -567,12 +691,7 @@ impl Client {
             }
             pending.waiting.insert(id.clone(), reply_tx);
         }
-        let uri = if uri.starts_with("ssap://") {
-            uri.to_owned()
-        } else {
-            format!("ssap://{uri}")
-        };
-        let message = json!({ "id": id, "type": "request", "uri": uri, "payload": payload });
+        let message = json!({ "id": id, "type": "request", "uri": ssap(uri), "payload": payload });
         if self
             .inner
             .tx
@@ -582,7 +701,7 @@ impl Client {
             lock(&self.inner.pending).waiting.remove(&id);
             return Err(Error::Closed);
         }
-        match timeout(self.inner.request_timeout, reply_rx).await {
+        match timeout(self.inner.timeouts.request, reply_rx).await {
             Ok(Ok(result)) => result,
             Ok(Err(_)) => Err(Error::Closed),
             Err(_) => {
@@ -595,6 +714,9 @@ impl Client {
     /// Closes the socket; requests in flight fail with [`Error::Closed`].
     pub fn close(&self) {
         let _ = self.inner.tx.send(Command::Close);
+        if let Ok(mut pointer) = self.inner.pointer.try_lock() {
+            *pointer = None;
+        }
     }
 
     /// The socket is closed (by either side).
@@ -628,6 +750,8 @@ async fn pump(ws: Ws, mut rx: mpsc::UnboundedReceiver<Command>, pending: Arc<Mut
     let waiting = {
         let mut pending = lock(&pending);
         pending.open = false;
+        // Dropping the senders ends every subscription with `Closed`.
+        pending.subscriptions.clear();
         std::mem::take(&mut pending.waiting)
     };
     for (_, reply) in waiting {
@@ -659,7 +783,13 @@ fn dispatch(pending: &Mutex<Pending>, text: &str) {
         "error" => Err(Error::Tv(error_text(&message))),
         _ => return,
     };
-    if let Some(reply) = lock(pending).waiting.remove(id) {
+    let mut pending = lock(pending);
+    if let Some(reply) = pending.waiting.remove(id) {
         let _ = reply.send(result);
+    } else if let Some(sub) = pending.subscriptions.get(id) {
+        if sub.send(result).is_err() {
+            // Nobody listens any more.
+            pending.subscriptions.remove(id);
+        }
     }
 }
