@@ -162,7 +162,7 @@ Regole per tutti i task:
   - AC5: SE un elemento è già tra i preferiti IL SISTEMA DEVE non aggiungerlo due volte → verifica: unit `preferiti: niente doppioni`
   - AC6: QUANDO si sposta un preferito IL SISTEMA DEVE cambiare solo l'ordine → verifica: unit `preferiti: riordino`
   - Le app si riconoscono dal titolo, senza maiuscole, spazi e segni: `Disney Plus` e `Disney+` sono la stessa, `Amazon Prime Video` e `Prime Video` anche. Funzioni pure, senza React.
-- [ ] T17 — Elenco canali e foglio dei preferiti condivisi | tipo: ui | file: src/shared/ | dipende da: T11, T10, T16
+- [x] T17 — Elenco canali e foglio dei preferiti condivisi | tipo: ui | file: src/shared/ | dipende da: T11, T10, T16
   - AC1: QUANDO si scrive nella ricerca IL SISTEMA DEVE filtrare per nome o per numero → verifica: unit `canali: ricerca per nome e numero`
   - AC2: SE la ricerca non trova niente IL SISTEMA DEVE dirlo e offrire di cancellarla → verifica: unit `canali: nessun risultato`
   - AC3: QUANDO si apre il foglio di un elemento IL SISTEMA DEVE offrire Aggiungi ai preferiti, o Togli dai preferiti se c'è già → verifica: unit `foglio elemento: aggiunge o toglie`

@@ -1,0 +1,24 @@
+/* Shared channel list and item sheet, from design/style.css ("minimal" block). */
+.canali { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.canali-elenco { flex: 1; min-height: 0; overflow: auto; }
+
+/* channel row */
+button.can { display: flex; align-items: center; width: 100%; height: 64px; flex: none; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--tasto); text-align: left; font-size: 19px; font-weight: 500; cursor: pointer; -webkit-touch-callout: none; user-select: none; }
+button.can:focus-visible { outline: 3px solid var(--testo); outline-offset: -3px; }
+.can i { font-style: normal; width: 52px; flex: none; font-size: 19px; font-weight: 500; color: var(--testo-2); font-variant-numeric: tabular-nums; }
+.can span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.can mark { background: none; color: var(--primario); font-weight: 600; }
+
+/* empty search */
+.msg { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 20px; }
+.msg h3 { margin: 0; font-size: 32px; line-height: 1.12; letter-spacing: -.03em; font-weight: 600; text-wrap: balance; }
+.msg p { margin: 12px 0 0; font-size: 19px; line-height: 1.42; color: var(--testo-2); text-wrap: pretty; }
+
+/* search, at the bottom */
+.cerca { height: 60px; flex: none; border-radius: 30px; background: var(--tasto); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px; margin: 12px 0; font-size: 18px; color: var(--testo-2); }
+.cerca.pieno { color: var(--testo); }
+.cerca input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; font-size: 18px; caret-color: var(--primario); appearance: none; }
+.cerca input::placeholder { color: var(--testo-2); }
+.cerca input::-webkit-search-cancel-button { display: none; }
+.cerca .x { width: 48px; height: 48px; display: grid; place-items: center; flex: none; background: none; border: 0; padding: 0; cursor: pointer; }
+.cerca:focus-within { outline: 3px solid var(--testo); outline-offset: 2px; }
