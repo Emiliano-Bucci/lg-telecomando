@@ -1,0 +1,14 @@
+/* Feedback components, from design/style.css. */
+.avviso {
+  position: fixed; left: 20px; right: 20px; bottom: calc(112px + env(safe-area-inset-bottom)); z-index: 5;
+  background: var(--testo); color: var(--su-primario); border-radius: 20px;
+  padding: 14px 8px 14px 18px; display: flex; align-items: center; gap: 8px; font-size: 17px; line-height: 1.3;
+}
+.avviso span { flex: 1; }
+.avviso button { background: none; border: 0; cursor: pointer; color: inherit; font-weight: 600; min-height: 48px; padding: 0 12px; }
+.avviso button:focus-visible { outline: 3px solid var(--su-primario); outline-offset: 2px; }
+
+.attesa { display: inline-grid; place-items: center; color: var(--testo-2); }
+.gira { animation: gira 1.1s linear infinite; transform-origin: center; }
+@keyframes gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .gira { animation: none; } }

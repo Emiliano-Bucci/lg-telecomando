@@ -106,7 +106,7 @@ Regole per tutti i task:
   - Componenti: tasto primario, secondario e tondo, tasto con ripetizione, pressione lunga, icone SVG copiate da `design/genera.mjs`. Artboard di riferimento: `telecomando`. Rispettare `prefers-reduced-motion`.
   - Pagina isolata per il browser: `src/dev/pages/tasti.tsx`, aperta con `/?pagina=tasti`.
   - screenshot toccati: nessuno
-- [ ] T11 — Foglio, barra e righe | tipo: ui | file: src/ui/layout/, src/ui/feedback/ | dipende da: -
+- [x] T11 — Foglio, barra e righe | tipo: ui | file: src/ui/layout/, src/ui/feedback/ | dipende da: -
   - AC1: QUANDO si apre un foglio IL SISTEMA DEVE spostarvi il focus e chiuderlo con X, tocco sullo sfondo o Esc → verifica: unit `foglio: focus e chiusura`
   - AC2: QUANDO si tocca una voce della barra in basso IL SISTEMA DEVE indicarla come pagina corrente e avvisare chi la usa → verifica: unit `barra: indica la scheda corrente`
   - AC3: SE un'app non ha icona o l'icona non si carica IL SISTEMA DEVE mostrare l'iniziale del titolo → verifica: unit `icona app: iniziale di riserva`

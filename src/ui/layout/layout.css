@@ -1,0 +1,41 @@
+/* Layout components, from design/style.css ("minimal" block). */
+.nav button, .barra button, .foglio button, button.riga {
+  background: none; border: 0; padding: 0; cursor: pointer;
+}
+.nav button:focus-visible, .barra button:focus-visible, .foglio button:focus-visible, button.riga:focus-visible {
+  outline: 3px solid var(--testo); outline-offset: 2px;
+}
+
+/* round button */
+.tondo { width: 56px; height: 56px; border-radius: 50%; background: var(--tasto); display: grid; place-items: center; flex: none; }
+
+/* header with back */
+.barra { min-height: 68px; flex: none; display: flex; align-items: center; gap: 12px; padding: env(safe-area-inset-top) 20px 0; }
+.barra h1 { flex: 1; margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -.025em; }
+
+/* bottom bar */
+.nav { flex: none; display: flex; min-height: 72px; background: var(--sfondo); padding: 0 8px env(safe-area-inset-bottom); }
+.nav button { flex: 1; min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 14px; font-weight: 500; color: var(--testo-2); }
+.nav button.qui { color: var(--testo); font-weight: 600; }
+.nav button.qui svg { color: var(--primario); }
+
+/* sheet */
+.velo { position: fixed; inset: 0; z-index: 10; background: var(--velo); display: flex; flex-direction: column; justify-content: flex-end; padding-top: env(safe-area-inset-top); }
+.foglio { background: var(--foglio); border-radius: 32px 32px 0 0; padding: 18px 20px env(safe-area-inset-bottom); max-height: 100%; overflow: auto; outline: none; }
+.foglio header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.foglio h2 { margin: 0; font-size: 24px; font-weight: 600; }
+.foglio-corpo { padding-bottom: 20px; }
+
+/* list row */
+.riga { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; text-align: left; box-shadow: inset 0 -1px var(--tasto-alto); flex: none; }
+.riga-testo { flex: 1; min-width: 0; }
+.riga b { display: block; font-size: 19px; line-height: 1.2; font-weight: 500; }
+.riga small { font-size: 15px; color: var(--testo-2); }
+button.riga:disabled { opacity: .32; cursor: default; }
+
+/* app icon */
+.ico { display: grid; place-items: center; flex: none; font-weight: 600; color: var(--testo); }
+img.ico { object-fit: cover; display: block; }
+.ico.neutra { background: var(--tasto-alto); }
+.ico-piccola { width: 36px; height: 36px; border-radius: 10px; font-size: 19px; }
+.ico-grande { width: 72px; height: 72px; border-radius: 22px; font-size: 29px; }
