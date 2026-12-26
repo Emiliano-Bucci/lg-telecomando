@@ -2,6 +2,8 @@
 
 use std::net::Ipv4Addr;
 
+pub mod model;
+
 /// Addresses to try, in order: TLS first, then the plain fallback of older TVs.
 pub fn endpoints(ip: Ipv4Addr) -> [String; 2] {
     [format!("wss://{ip}:3001"), format!("ws://{ip}:3000")]

@@ -12,7 +12,7 @@ Regole per tutti i task:
 - I test Rust stanno in `crates/<nome>/tests/` o in `src-tauri/tests/`, i test dell'interfaccia accanto al componente.
 
 ## Task
-- [ ] T1 — Contratto tra Rust e interfaccia, con TV finta | tipo: form | file: src/tv/, crates/webos/src/model.rs, crates/webos/src/lib.rs, crates/webos/Cargo.toml, crates/webos/tests/contract.rs, contract/, Cargo.lock | dipende da: -
+- [x] T1 — Contratto tra Rust e interfaccia, con TV finta | tipo: form | file: src/tv/, crates/webos/src/model.rs, crates/webos/src/lib.rs, crates/webos/Cargo.toml, crates/webos/tests/contract.rs, contract/, Cargo.lock | dipende da: -
   - AC1: QUANDO Rust legge e riscrive ogni file JSON di `contract/` IL SISTEMA DEVE produrre lo stesso JSON, con almeno un esempio per ogni tipo e per ogni stato → verifica: test `contract_fixtures_round_trip_in_rust`
   - AC2: QUANDO l'interfaccia legge ogni file JSON di `contract/` IL SISTEMA DEVE accettarlo con i validatori a runtime di `src/tv/contract.ts` → verifica: unit `contratto: i file di esempio sono validi`
   - AC3: SE un JSON ha un campo del tipo sbagliato o uno stato sconosciuto IL SISTEMA DEVE rifiutarlo → verifica: unit `contratto: rifiuta i valori sbagliati`
