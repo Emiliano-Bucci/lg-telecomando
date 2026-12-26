@@ -179,7 +179,7 @@ Regole per tutti i task:
   - AC6: QUANDO si tiene premuta un'app IL SISTEMA DEVE offrire di aggiungerla ai preferiti, o di toglierla se c'è già → verifica: unit `app: preferito dalla pressione lunga`
   - Artboard: `app`, `app-caricamento`, `app-vuoto`, `app-errore`, `app-preferito`.
   - screenshot toccati: nessuno
-- [ ] T19 — Scheda Canali | tipo: ui | file: src/screens/channels/, e2e/canali.spec.ts, src/dev/pages/canali.tsx | dipende da: T17
+- [x] T19 — Scheda Canali | tipo: ui | file: src/screens/channels/, e2e/canali.spec.ts, src/dev/pages/canali.tsx | dipende da: T17
   - AC1: QUANDO si tocca un canale IL SISTEMA DEVE aprirlo con il suo id → verifica: unit `canali: apertura`
   - AC2: SE la TV non ha canali IL SISTEMA DEVE mostrare lo stato vuoto con Leggi di nuovo → verifica: unit `canali: elenco vuoto`
   - AC3: MENTRE i canali si caricano IL SISTEMA DEVE mostrare il segnaposto di caricamento → verifica: unit `canali: caricamento`
