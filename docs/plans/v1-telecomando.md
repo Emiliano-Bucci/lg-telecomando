@@ -64,7 +64,7 @@ Regole per tutti i task:
   - AC6: QUANDO si leggono i dati della TV IL SISTEMA DEVE restituire modello e MAC, con i campi mancanti assenti → verifica: test `reads_model_and_macs`
   - AC7: SE l'icona sta su un altro host, anche dopo un redirect, o supera 512 KB IL SISTEMA DEVE scartarla e tenere l'app → verifica: test `rejects_foreign_or_oversized_icons`
   - Per le icone in https vale la stessa impronta della connessione.
-- [ ] T6 — Ricerca in rete e accensione | tipo: device | file: crates/webos/src/discovery.rs, crates/webos/src/wol.rs, crates/webos/src/lib.rs, crates/webos/tests/discovery.rs, crates/webos/Cargo.toml, Cargo.lock | dipende da: - | dopo: T1, T2, T3, T4, T5
+- [x] T6 — Ricerca in rete e accensione | tipo: device | file: crates/webos/src/discovery.rs, crates/webos/src/wol.rs, crates/webos/src/lib.rs, crates/webos/tests/discovery.rs, crates/webos/Cargo.toml, Cargo.lock | dipende da: - | dopo: T1, T2, T3, T4, T5
   - AC1: QUANDO una TV risponde alla ricerca IL SISTEMA DEVE restituirne nome e indirizzo una volta sola → verifica: test `discovery_deduplicates_tvs`
   - AC2: SE nessuno risponde entro il tempo massimo IL SISTEMA DEVE restituire un elenco vuoto → verifica: test `discovery_times_out_empty`
   - AC3: QUANDO si accende la TV IL SISTEMA DEVE inviare a ogni MAC il pacchetto con 6 byte `FF` e 16 ripetizioni → verifica: test `magic_packet_repeats_mac`

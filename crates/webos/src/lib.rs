@@ -1,5 +1,8 @@
 //! LG webOS TV client. LG does not document this protocol for third-party apps.
 
+pub mod discovery;
+pub mod wol;
+
 use std::net::Ipv4Addr;
 
 pub mod commands;
