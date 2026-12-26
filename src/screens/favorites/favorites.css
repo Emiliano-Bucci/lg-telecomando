@@ -1,0 +1,37 @@
+/* Edit and Add favorites, from design/style.css ("preferiti-*" artboards, "minimal" block). */
+.preferiti-schermo { height: 100%; min-height: 0; flex: 1; display: flex; flex-direction: column; background: var(--sfondo); }
+.preferiti-schermo .barra h1 { font-size: 24px; }
+.preferiti-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 20px; }
+.preferiti-elenco { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.preferiti-schermo button { background: none; border: 0; padding: 0; cursor: pointer; }
+.preferiti-schermo button:focus-visible { outline: 3px solid var(--testo); outline-offset: -3px; }
+
+/* rows of the edit list */
+.preferiti-elenco .riga.mod { padding: 0 6px; position: relative; background: var(--sfondo); }
+.riga.mod .tondo { background: none; }
+.riga.mod .togli { color: var(--errore); }
+.riga.mod .maniglia { color: var(--testo-2); touch-action: none; cursor: grab; }
+.riga.mod.trasc { z-index: 1; border-radius: 20px; background: var(--tasto-alto); box-shadow: 0 16px 36px #000; }
+.riga.mod.trasc .maniglia { cursor: grabbing; }
+.riga .ico-hdmi { width: 36px; height: 36px; display: grid; place-items: center; flex: none; color: var(--testo); }
+.riga .ico-num { width: 36px; height: 36px; display: grid; place-items: center; flex: none; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* footer */
+.preferiti-sotto { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
+.preferiti-sotto p { margin: 0 0 12px; text-align: center; font-size: 16px; line-height: 1.42; color: var(--testo-2); }
+.preferiti-schermo .key--secondario { background: var(--tasto); }
+
+/* rows of Add favorite */
+.preferiti-elenco button.riga { width: 100%; color: inherit; }
+.preferiti-elenco button.riga[aria-disabled='true'] { cursor: default; }
+.preferiti-elenco button.riga:disabled { opacity: .32; cursor: default; }
+.riga .segno { width: 48px; height: 48px; display: grid; place-items: center; flex: none; }
+.riga .segno.gia { color: var(--testo-2); }
+.preferiti-attesa { flex: 1; display: grid; place-items: center; min-height: 144px; }
+
+/* App / Canali / Ingressi */
+.seg { display: flex; background: var(--profondo); border-radius: 30px; padding: 5px; margin: 12px 0 calc(12px + env(safe-area-inset-bottom)); flex: none; }
+.preferiti-schermo .seg button { flex: 1; height: 52px; border-radius: 26px; font-weight: 600; color: var(--testo-2); }
+.preferiti-schermo .seg button[aria-selected='true'] { background: var(--tasto-alto); color: var(--testo); }
+
+.solo-lettore { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

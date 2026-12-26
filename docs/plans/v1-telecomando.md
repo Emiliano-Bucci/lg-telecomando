@@ -189,7 +189,7 @@ Regole per tutti i task:
   - Artboard: `canali`, `canali-caricamento`, `canali-vuoto`, `canali-preferito`.
   - Pagina isolata per il browser: `src/dev/pages/canali.tsx`, aperta con `/?pagina=canali`.
   - screenshot toccati: nessuno
-- [ ] T20 — Configurazione dei preferiti | tipo: ui | file: src/screens/favorites/, e2e/preferiti.spec.ts, src/dev/pages/preferiti.tsx | dipende da: T17
+- [x] T20 — Configurazione dei preferiti | tipo: ui | file: src/screens/favorites/, e2e/preferiti.spec.ts, src/dev/pages/preferiti.tsx | dipende da: T17
   - AC1: QUANDO si tocca il meno di un preferito IL SISTEMA DEVE toglierlo e salvare → verifica: unit `modifica preferiti: toglie`
   - AC2: QUANDO si usano le frecce della tastiera sulla maniglia IL SISTEMA DEVE spostare il preferito e annunciarne la posizione → verifica: unit `modifica preferiti: riordina da tastiera`
   - AC3: QUANDO si trascina la maniglia IL SISTEMA DEVE spostare il preferito e salvare l'ordine nuovo → verifica: e2e `preferiti: trascina per riordinare`
