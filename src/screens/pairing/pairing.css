@@ -1,0 +1,58 @@
+/* Pairing screens, from design/style.css ("minimal" block): artboards ricerca … rifiutato. */
+.abbina {
+  min-height: 100dvh; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  font-size: 17px; line-height: 1.35; letter-spacing: -.005em;
+}
+.abbina-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 20px 12px; }
+
+/* message */
+.abbina-msg { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 20px; }
+.abbina-msg h1 { margin: 0; font-size: 32px; line-height: 1.12; letter-spacing: -.03em; font-weight: 600; text-wrap: balance; }
+.abbina-msg p, .abbina-sotto { margin: 12px 0 0; font-size: 19px; line-height: 1.42; color: var(--testo-2); text-wrap: pretty; }
+.abbina-msg p b { color: var(--testo); font-weight: 600; }
+.abbina-sotto { margin-top: 8px; }
+.abbina-lista { padding: 0; margin: 20px 0 0; list-style: none; font-size: 18px; line-height: 1.4; }
+.abbina-lista li { padding: 13px 0; border-top: 1px solid var(--tasto-alto); }
+.abbina-attesa { display: flex; gap: 12px; align-items: center; margin-top: 26px !important; }
+.abbina-attesa .traccia { stroke: var(--tasto-alto); }
+.abbina-attesa .arco { stroke: var(--testo); }
+
+/* illustrations */
+.abbina-art { display: block; flex: none; margin-bottom: 28px; }
+.abbina-art .schermo { fill: var(--profondo); stroke: var(--tasto-alto); }
+.abbina-art .piede { stroke: var(--tasto-alto); }
+.abbina-art .chiaro { stroke: var(--testo); }
+.abbina-art .pieno { fill: var(--testo); }
+.abbina-art .dialogo { fill: var(--tasto); }
+.abbina-art .righe { stroke: var(--testo-2); }
+.abbina-art .spento { fill: var(--tasto-alto); }
+.abbina-art .rifiuto { stroke: var(--errore); }
+
+/* list of TVs */
+.abbina-elenco { margin-bottom: 16px; }
+.abbina-elenco .riga { min-height: 88px; }
+
+/* buttons */
+.abbina-azioni { flex: none; }
+.abbina-pri, .abbina-sec {
+  height: 64px; border-radius: 34px; border: 0; padding: 0; cursor: pointer;
+  font-size: 18px; font-weight: 600; width: 100%; margin-bottom: 12px; flex: none;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.abbina-pri { background: var(--primario); color: var(--su-primario); }
+.abbina-sec { background: var(--tasto); color: var(--testo); }
+.abbina-pri:focus-visible, .abbina-sec:focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }
+.abbina-pri:disabled, .abbina-sec:disabled { opacity: .32; cursor: default; }
+
+/* address field */
+.abbina-campo {
+  height: 76px; width: 100%; border: 0; border-radius: 22px; margin-top: 24px; padding: 0 20px;
+  background: var(--profondo); box-shadow: inset 0 0 0 1.5px var(--testo-2);
+  font-size: 30px; font-weight: 500; font-variant-numeric: tabular-nums; outline: none;
+}
+.abbina-campo::placeholder { color: var(--tasto-alto); }
+.abbina-campo:focus-visible { box-shadow: inset 0 0 0 2px var(--primario); }
+.abbina-campo.err, .abbina-campo.err:focus-visible { box-shadow: inset 0 0 0 2px var(--errore); }
+.abbina-errore { color: var(--errore); font-size: 17px; margin: 10px 0 0; display: flex; gap: 8px; text-wrap: balance; }
+.abbina-spazio { flex: 1; }

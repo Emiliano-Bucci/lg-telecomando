@@ -113,7 +113,7 @@ Regole per tutti i task:
   - AC4: QUANDO un avviso ha un'azione IL SISTEMA DEVE annunciarlo agli screen reader e chiamare l'azione al tocco → verifica: unit `avviso: annuncio e azione`
   - Componenti: foglio, barra in basso, intestazione con indietro, riga di elenco, avviso con azione, icona app, indicatore di attesa. Artboard di riferimento: `ingressi`, `app-errore`, `preferiti-aggiungi`. Spazio sicuro in alto e in basso con `env(safe-area-inset-*)`.
   - screenshot toccati: nessuno
-- [ ] T12 — Schermate di abbinamento | tipo: ui | file: src/screens/pairing/ | dipende da: T1, T10, T11
+- [x] T12 — Schermate di abbinamento | tipo: ui | file: src/screens/pairing/ | dipende da: T1, T10, T11
   - AC1: QUANDO l'app non è abbinata IL SISTEMA DEVE cercare le TV e mostrare quelle trovate con nome e indirizzo → verifica: unit `abbinamento: mostra le tv trovate`
   - AC2: SE non si trova nessuna TV IL SISTEMA DEVE offrire di cercare di nuovo o scrivere l'indirizzo → verifica: unit `abbinamento: nessuna tv`
   - AC3: SE l'indirizzo scritto non è un IPv4 valido IL SISTEMA DEVE mostrare l'errore dell'artboard senza collegarsi → verifica: unit `abbinamento: indirizzo non valido`
