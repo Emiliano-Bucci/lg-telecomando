@@ -170,7 +170,7 @@ Regole per tutti i task:
   - AC5: QUANDO si tocca Apri sulla TV IL SISTEMA DEVE chiamare l'apertura e chiudere il foglio → verifica: unit `foglio elemento: apre sulla tv`
   - Artboard: `canali`, `canali-ricerca`, `canali-nessun-risultato`, `app-preferito`, `canali-preferito`. L'elenco dei canali riceve l'azione e il segno a destra come proprietà: serve alla scheda Canali e ad Aggiungi preferito.
   - screenshot toccati: nessuno
-- [ ] T18 — Scheda App | tipo: ui | file: src/screens/apps/ | dipende da: T17
+- [x] T18 — Scheda App | tipo: ui | file: src/screens/apps/ | dipende da: T17
   - AC1: QUANDO si apre la scheda IL SISTEMA DEVE mostrare le app lette dalla TV con la loro icona → verifica: unit `app: elenco dalla tv`
   - AC2: MENTRE le app si caricano IL SISTEMA DEVE mostrare il segnaposto di caricamento → verifica: unit `app: caricamento`
   - AC3: QUANDO si tocca un'app IL SISTEMA DEVE aprirla sulla TV → verifica: unit `app: apertura con un tocco`

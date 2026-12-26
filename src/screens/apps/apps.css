@@ -1,0 +1,27 @@
+/* Apps tab, from design/style.css ("minimal" block): artboards app, app-caricamento, app-vuoto, app-errore, app-preferito. */
+.app-scheda { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.app-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 20px 12px; overflow: auto; }
+
+/* grid of apps */
+.app-griglia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; row-gap: 14px; flex: none; }
+button.ap {
+  height: 122px; background: none; border: 0; border-radius: 22px; padding: 4px 4px 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 9px;
+  font-size: 15px; font-weight: 500; line-height: 1.1; text-align: center;
+  -webkit-touch-callout: none; user-select: none;
+}
+button.ap:focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }
+.ap-nome { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* loading */
+.app-attesa { display: flex; gap: 12px; align-items: center; margin: 0 0 16px; font-size: 19px; line-height: 1.42; color: var(--testo-2); }
+.osso { height: 122px; position: relative; }
+.osso::before { content: ""; position: absolute; left: 50%; top: 4px; width: 72px; height: 72px; margin-left: -36px; border-radius: 22px; background: var(--tasto); }
+
+/* empty list */
+.app-pri {
+  height: 64px; border-radius: 32px; width: 100%; margin-bottom: 12px; flex: none; border: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 18px; font-weight: 600; background: var(--primario); color: var(--su-primario);
+}
+.app-pri:focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }
