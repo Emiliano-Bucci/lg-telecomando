@@ -1,0 +1,18 @@
+/* Tokens of the approved design (design/style.css, "minimal" block). */
+:root {
+  --sfondo: #0f1012;
+  --profondo: #08090a;
+  --tasto: #1b1c1f;
+  --tasto-alto: #2b2d31;
+  --testo: #f3f3f4;
+  --testo-2: #a0a3a9;
+  --primario: #f3f3f4;
+  --su-primario: #0f1012;
+  --errore: #ff8a7a;
+  --connessa: #5fd38d;
+  --font: 'Geist Variable', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; background: var(--sfondo); color: var(--testo); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }

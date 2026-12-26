@@ -1,0 +1,15 @@
+[package]
+name = "lg-telecomando"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "lg_telecomando_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
