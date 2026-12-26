@@ -200,7 +200,7 @@ Regole per tutti i task:
   - Artboard: `preferiti-modifica`, `preferiti-piene`, `preferiti-aggiungi`, `preferiti-aggiungi-canali`, `preferiti-aggiungi-ingressi`.
   - Pagina isolata per il browser: `src/dev/pages/preferiti.tsx`, aperta con `/?pagina=preferiti`.
   - screenshot toccati: nessuno
-- [ ] T21 — La tua TV e Dimentica | tipo: ui | file: src/screens/tv-info/ | dipende da: T1, T10, T11
+- [x] T21 — La tua TV e Dimentica | tipo: ui | file: src/screens/tv-info/ | dipende da: T1, T10, T11
   - AC1: QUANDO si apre la pagina IL SISTEMA DEVE mostrare stato, indirizzo, modello e accensione dal telefono (`Funziona` se provata, `Da provare` altrimenti) → verifica: unit `la tua tv: dati`
   - AC2: SE un dato non c'è IL SISTEMA DEVE scrivere `Non disponibile` → verifica: unit `la tua tv: dato mancante`
   - AC3: QUANDO si conferma Dimentica questa TV IL SISTEMA DEVE cancellarla e tornare all'abbinamento → verifica: unit `la tua tv: dimentica`

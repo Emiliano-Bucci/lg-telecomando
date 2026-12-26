@@ -1,0 +1,26 @@
+/* "La tua TV" page, from design/style.css ("minimal" block): artboards impostazioni, dimentica. */
+.tvinfo-schermo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tvinfo-schermo .barra h1 { font-size: 24px; }
+.tvinfo-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 20px 12px; overflow: auto; }
+.tvinfo-nome { margin: 8px 0 10px; font-size: 32px; line-height: 1.12; letter-spacing: -.03em; font-weight: 600; text-wrap: balance; }
+
+.tvinfo-dati { margin: 0; }
+.tvinfo-dati div { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--tasto-alto); font-size: 18px; }
+.tvinfo-dati dt { color: var(--testo-2); }
+.tvinfo-dati dd { margin: 0; font-weight: 600; text-align: right; }
+
+.tvinfo-sotto { font-size: 17px; line-height: 1.42; color: var(--testo-2); margin: 12px 0 0; text-wrap: pretty; }
+.tvinfo-foglio-testo { font-size: 19px; line-height: 1.42; color: var(--testo-2); margin: 0 0 22px; text-wrap: pretty; }
+.tvinfo-errore { font-size: 17px; line-height: 1.42; color: var(--errore); margin: -10px 0 18px; }
+.tvinfo-spazio { flex: 1; }
+
+/* Scoped under the page or the sheet so they win over the reset of `.foglio button`. */
+.tvinfo-schermo button.tvinfo-pri, .tvinfo-schermo button.tvinfo-sec, .foglio button.tvinfo-pri, .foglio button.tvinfo-sec {
+  height: 64px; border-radius: 32px; width: 100%; margin-bottom: 12px; flex: none; border: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 18px; font-weight: 600;
+}
+.tvinfo-schermo button.tvinfo-sec, .foglio button.tvinfo-sec { background: var(--tasto); }
+.foglio button.tvinfo-pri { background: var(--errore); color: var(--su-primario); }
+.tvinfo-schermo button:focus-visible, .foglio button.tvinfo-pri:focus-visible, .foglio button.tvinfo-sec:focus-visible { outline: 3px solid var(--testo); outline-offset: 2px; }
+.foglio button.tvinfo-pri:disabled, .foglio button.tvinfo-sec:disabled { opacity: .32; cursor: default; }

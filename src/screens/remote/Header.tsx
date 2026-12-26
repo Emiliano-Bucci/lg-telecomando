@@ -2,7 +2,7 @@ import type { ConnectionState } from '../../tv/contract'
 import { Key } from '../../ui/keys'
 import './remote.css'
 
-const STATE_LABEL: Record<ConnectionState, string> = {
+export const STATE_LABEL: Record<ConnectionState, string> = {
   unpaired: 'Non abbinata',
   searching: 'Ricerca',
   awaiting_confirmation: 'Attesa di conferma',
