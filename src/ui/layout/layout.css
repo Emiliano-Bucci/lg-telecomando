@@ -20,11 +20,22 @@
 .nav button.qui svg { color: var(--primario); }
 
 /* sheet */
-.velo { position: fixed; inset: 0; z-index: 10; background: var(--velo); display: flex; flex-direction: column; justify-content: flex-end; padding-top: env(safe-area-inset-top); }
-.foglio { background: var(--foglio); border-radius: 32px 32px 0 0; padding: 18px 20px env(safe-area-inset-bottom); max-height: 100%; overflow: auto; outline: none; }
-.foglio header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+/* .velo stays transparent and takes the touches on the backdrop; .velo-fondo is the dimming, its opacity
+   follows the sheet position (set by useSheetMotion). */
+.velo { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; padding-top: env(safe-area-inset-top); }
+.velo-fondo { position: absolute; inset: 0; background: var(--velo); pointer-events: none; }
+/* No overflow: hidden here: a fixed notice inside the sheet may stand above the panel. */
+.foglio {
+  position: relative; display: flex; flex-direction: column; min-height: 0; max-height: 100%;
+  background: var(--foglio); border-radius: 32px 32px 0 0; padding: 18px 20px env(safe-area-inset-bottom);
+  outline: none; touch-action: none; will-change: transform;
+}
+.foglio header { flex: none; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .foglio h2 { margin: 0; font-size: 24px; font-weight: 600; }
-.foglio-corpo { padding-bottom: 20px; }
+/* The body scrolls, the header stays. While the content fits the whole sheet is dragged, the body too:
+   being a scroll container it needs its own touch-action. When it scrolls, only the header drags. */
+.foglio-corpo { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 20px; touch-action: none; }
+.foglio.scorre .foglio-corpo { touch-action: pan-y; }
 
 /* list row */
 .riga { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; text-align: left; box-shadow: inset 0 -1px var(--tasto-alto); flex: none; }
