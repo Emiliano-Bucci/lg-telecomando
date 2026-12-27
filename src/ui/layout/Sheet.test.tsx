@@ -143,6 +143,9 @@ test("foglio: focus durante l'uscita", async () => {
   const dialog = screen.getByRole('dialog', { name: 'Prova' })
   expect(dialog).toContainElement(document.activeElement as HTMLElement)
 
+  // Fully open first: closed at the bottom edge, the exit would last two frames only.
+  await waitFor(() => expect(dialog.style.transform).toBe('translateY(0px)'), { timeout: 3000 })
+
   // X starts the exit: the sheet is still in the page, hidden from assistive tools,
   // and the focus is back on the element of before.
   await user.click(screen.getByRole('button', { name: 'Chiudi' }))

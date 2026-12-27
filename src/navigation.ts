@@ -2,7 +2,7 @@
 // remote. Every layer opened gets an entry in the WebView history, so the
 // phone's back closes the sheet first, then the page, then the tab.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Tab } from './ui/layout/TabBar'
 
 export type Page = 'favorites' | 'add-favorite' | 'tv-info' | 'search'
@@ -60,7 +60,8 @@ let requestSync: (() => void) | null = null
 export function useBackLayer(open: boolean, close: () => void): void {
   const closeRef = useRef(close)
   closeRef.current = close
-  useEffect(() => {
+  // Before the paint: a back that comes as soon as the layer shows already closes it.
+  useLayoutEffect(() => {
     if (!open) return
     const layer = { close: () => closeRef.current() }
     layers.push(layer)

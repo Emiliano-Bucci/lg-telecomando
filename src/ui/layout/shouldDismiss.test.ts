@@ -32,6 +32,12 @@ test('rilascio: distanza e velocità', async () => {
   expect(shouldDismiss({ distance: 30, velocity: 0.4, height: tall, stillMs: 0 })).toBe(false)
   expect(shouldDismiss({ distance: 200, velocity: -0.4, height: tall, stillMs: 0 })).toBe(true)
 
+  // Exactly on a limit is not past it.
+  expect(shouldDismiss({ distance: 120, velocity: 0, height: tall, stillMs: 0 })).toBe(false)
+  expect(shouldDismiss({ distance: 30, velocity: 0.5, height: tall, stillMs: 0 })).toBe(false)
+  expect(shouldDismiss({ distance: 200, velocity: -0.5, height: tall, stillMs: 0 })).toBe(true)
+  expect(shouldDismiss({ distance: 30, velocity: 3, height: tall, stillMs: 50 })).toBe(true)
+
   // A finger still for more than 50 ms has no velocity left.
   expect(shouldDismiss({ distance: 30, velocity: 3, height: tall, stillMs: 60 })).toBe(false)
   expect(shouldDismiss({ distance: 200, velocity: -3, height: tall, stillMs: 60 })).toBe(true)

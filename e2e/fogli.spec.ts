@@ -212,12 +212,13 @@ test('foglio: trascinamento', async ({ page }) => {
   expectOpacityFollows(frames, 'exit after release')
 
   // A quick flick down shorter than the threshold also closes it, once.
+  // Recorded from before the press: anything between the last move and the release would leave the finger still.
   await open(page)
   await page.mouse.move(grab.x, grab.y)
+  await startFrames(page)
   await page.mouse.down()
   await page.mouse.move(grab.x, grab.y + 40)
   await page.mouse.move(grab.x, grab.y + 80)
-  await startFrames(page)
   await page.mouse.up()
   await waitGone(page)
   frames = await stopFrames(page)
@@ -227,7 +228,7 @@ test('foglio: trascinamento', async ({ page }) => {
   for (let i = 1; i < seen.length; i++) {
     expect(seen[i].y, 'flick: only downwards').toBeGreaterThanOrEqual(seen[i - 1].y - 0.5)
   }
-  expect(seen[0].y, 'flick: starts from the finger').toBeGreaterThanOrEqual(70)
+  expect(intermediate(frames).some((f) => f.y >= 70), 'flick: goes on from the finger, no jump').toBe(true)
 
   // The parent refuses the close: the sheet goes back to the open position.
   await goToCase(page, 'rifiuta')
@@ -324,6 +325,7 @@ test('foglio: entrata e uscita', async ({ page }) => {
   await startFrames(page, { press: 'Apri' })
   await waitOpen(page)
   frames = await stopFrames(page)
+  expect(withSheet(frames).length, 'reduced motion: the sheet was recorded').toBeGreaterThan(0)
   expect(withSheet(frames).filter((f) => f.y > 1 && f.y < f.height - 1), 'reduced motion: no frame in between on entry').toEqual([])
   await startFrames(page, { press: 'Chiudi' })
   await waitGone(page)

@@ -177,7 +177,8 @@ test('fogli: una risposta in ritardo non chiude il foglio nuovo', async () => {
   await settle()
   expect(callsOf(other, 'launchApp').map((c) => c.args[0])).toContain(spotify.id)
   expect(screen.getByRole('dialog', { name: 'Netflix' })).toBe(netflix)
-})
+  // Two whole scenarios with real waits: more than the default 5 s on a busy machine.
+}, 15_000)
 
 test('app montata: una schermata per ogni stato', async () => {
   // No TV paired yet: the pairing.

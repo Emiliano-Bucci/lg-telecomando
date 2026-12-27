@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createElement } from 'react'
-import { expect, test } from 'vitest'
+import { Fragment, createElement, useLayoutEffect } from 'react'
+import { expect, test, vi } from 'vitest'
 import { App } from './App'
 import { initialFavorites } from './favorites/rules'
+import { useBackLayer, useNavigation } from './navigation'
 import { FAKE_APPS, FAKE_INPUTS, createFakeTv, type FakeTv } from './tv/fake'
 
 /** Seven favorites: every place is taken, so an item sheet offers Modifica preferiti. */
@@ -87,4 +88,30 @@ test('navigazione: indietro del telefono', async () => {
   await remoteShown()
   expect(screen.queryByRole('heading', { name: 'Canali' })).not.toBeInTheDocument()
   expect(tab('Telecomando')).toHaveAttribute('aria-current', 'page')
+})
+
+test('indietro: un livello appena apparso prende subito il tasto', () => {
+  const close = vi.fn()
+  let tabNow = ''
+  function Layer() {
+    useBackLayer(true, close)
+    return null
+  }
+  /** The phone's back arrives in the same commit that shows the layer. */
+  function Shown() {
+    useLayoutEffect(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    }, [])
+    return createElement(Layer)
+  }
+  function Harness({ open }: { open: boolean }) {
+    const { nav, selectTab } = useNavigation()
+    tabNow = nav.tab
+    return createElement(Fragment, null, createElement('button', { onClick: () => selectTab('apps') }, 'App'), open && createElement(Shown))
+  }
+  const view = render(createElement(Harness, { open: false }))
+  fireEvent.click(screen.getByRole('button', { name: 'App' }))
+  view.rerender(createElement(Harness, { open: true }))
+  expect(close).toHaveBeenCalledTimes(1)
+  expect(tabNow).toBe('apps')
 })
