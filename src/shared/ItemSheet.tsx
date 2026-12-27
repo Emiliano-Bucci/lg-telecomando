@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import type { Favorite } from '../tv/contract'
+import { useSheetPresence } from '../ui/layout/SheetPresence'
 import { useBackLayer } from '../navigation'
 import { MAX_FAVORITES, isFavorite } from '../favorites/rules'
 import { Icon, type IconName } from '../ui/icons'
@@ -33,13 +35,28 @@ function Voice({ icon, label, onClick }: { icon: IconName; label: string; onClic
 export function ItemSheet({ item, favorites, onAdd, onRemove, onEditFavorites, onOpen, onClose }: Props) {
   const already = isFavorite(favorites, item)
   const full = favorites.length >= MAX_FAVORITES
-  useBackLayer(true, onClose)
+  const { present } = useSheetPresence()
+  // An exiting sheet no longer takes the phone's back.
+  useBackLayer(present, onClose)
+  /** Still open on screen: false once the exit started or the sheet is gone. */
+  const shown = useRef(present)
+
+  useEffect(() => {
+    shown.current = present
+    return () => {
+      shown.current = false
+    }
+  }, [present])
 
   function open() {
     // Closes once the TV has answered, either way: a failure is reported by the caller.
+    // An answer that arrives after the sheet was closed leaves alone whatever opened since.
+    const closeIfShown = () => {
+      if (shown.current) onClose()
+    }
     Promise.resolve()
       .then(() => onOpen(item))
-      .then(onClose, onClose)
+      .then(closeIfShown, closeIfShown)
   }
 
   return (

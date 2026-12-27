@@ -8,6 +8,7 @@ import { Icon } from '../../ui/icons'
 import { useLongPress } from '../../ui/keys/gestures'
 import { AppIcon } from '../../ui/layout/AppIcon'
 import { Header } from '../../ui/layout/Header'
+import { SheetPresence } from '../../ui/layout/SheetPresence'
 import './apps.css'
 
 /** How long the notice stays on screen. */
@@ -155,26 +156,28 @@ export function AppsScreen({ tv, favorites, onFavoritesChange, onEditFavorites }
           onAction={retry}
         />
       )}
-      {held && (
-        <ItemSheet
-          item={appFavorite(held)}
-          favorites={favorites}
-          onAdd={(item) => {
-            onFavoritesChange(addFavorite(favorites, item))
-            setHeld(null)
-          }}
-          onRemove={(item) => {
-            onFavoritesChange(removeFavorite(favorites, item))
-            setHeld(null)
-          }}
-          onEditFavorites={() => {
-            setHeld(null)
-            onEditFavorites()
-          }}
-          onOpen={() => launch(held)}
-          onClose={() => setHeld(null)}
-        />
-      )}
+      <SheetPresence>
+        {held && (
+          <ItemSheet
+            item={appFavorite(held)}
+            favorites={favorites}
+            onAdd={(item) => {
+              onFavoritesChange(addFavorite(favorites, item))
+              setHeld(null)
+            }}
+            onRemove={(item) => {
+              onFavoritesChange(removeFavorite(favorites, item))
+              setHeld(null)
+            }}
+            onEditFavorites={() => {
+              setHeld(null)
+              onEditFavorites()
+            }}
+            onOpen={() => launch(held)}
+            onClose={() => setHeld(null)}
+          />
+        )}
+      </SheetPresence>
     </div>
   )
 }

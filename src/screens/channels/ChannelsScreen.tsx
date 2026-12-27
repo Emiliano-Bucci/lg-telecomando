@@ -5,6 +5,7 @@ import type { Channel, Favorite, TvApi } from '../../tv/contract'
 import { Spinner } from '../../ui/feedback/Spinner'
 import { Toast } from '../../ui/feedback/Toast'
 import { Header } from '../../ui/layout/Header'
+import { SheetPresence } from '../../ui/layout/SheetPresence'
 import './channels.css'
 
 /** How long a notice stays on screen. */
@@ -125,26 +126,28 @@ export function ChannelsScreen({ tv, favorites, onAddFavorite, onRemoveFavorite,
     <div className="canali-scheda">
       <Header title="Canali" />
       <div className="canali-corpo">{body}</div>
-      {held && (
-        <ItemSheet
-          item={channelFavorite(held)}
-          favorites={favorites}
-          onAdd={(item) => {
-            onAddFavorite(item)
-            setHeld(null)
-          }}
-          onRemove={(item) => {
-            onRemoveFavorite(item)
-            setHeld(null)
-          }}
-          onEditFavorites={() => {
-            setHeld(null)
-            onEditFavorites()
-          }}
-          onOpen={() => open(held)}
-          onClose={() => setHeld(null)}
-        />
-      )}
+      <SheetPresence>
+        {held && (
+          <ItemSheet
+            item={channelFavorite(held)}
+            favorites={favorites}
+            onAdd={(item) => {
+              onAddFavorite(item)
+              setHeld(null)
+            }}
+            onRemove={(item) => {
+              onRemoveFavorite(item)
+              setHeld(null)
+            }}
+            onEditFavorites={() => {
+              setHeld(null)
+              onEditFavorites()
+            }}
+            onOpen={() => open(held)}
+            onClose={() => setHeld(null)}
+          />
+        )}
+      </SheetPresence>
       {notice && <Toast message={notice.message} actionLabel="Riprova" onAction={notice.retry} />}
     </div>
   )

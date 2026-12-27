@@ -14,6 +14,7 @@ import { NumbersSheet } from './screens/sheets/NumbersSheet'
 import { StatusScreen } from './screens/status/StatusScreen'
 import { TvInfoScreen } from './screens/tv-info/TvInfoScreen'
 import type { AudioState, ConnectionState, Favorite, TvApi, TvInfo } from './tv/contract'
+import { SheetPresence } from './ui/layout/SheetPresence'
 import { TabBar } from './ui/layout/TabBar'
 import './app.css'
 
@@ -220,31 +221,34 @@ export function App({ tv }: Props) {
       )
     } else {
       tab = (
-        <>
-          <RemoteScreen
-            tv={tv}
-            tvName={name}
-            state={state}
-            audio={audio}
-            favorites={list}
-            onOpenNumbers={() => navigation.openSheet('numbers')}
-            onOpenKeyboard={() => navigation.openSheet('keyboard')}
-            onOpenInputs={() => navigation.openSheet('inputs')}
-            onEditFavorites={editFavorites}
-            onAddFavorite={() => navigation.openPage('add-favorite')}
-            onOpenTvInfo={openTvInfo}
-          />
-          {nav.sheet === 'numbers' && (
-            <NumbersSheet tv={tv} onClose={navigation.close} onOpenChannels={() => navigation.selectTab('channels')} />
-          )}
-          {nav.sheet === 'keyboard' && <KeyboardSheet tv={tv} onClose={navigation.close} />}
-          {nav.sheet === 'inputs' && <InputsSheet tv={tv} onClose={navigation.close} />}
-        </>
+        <RemoteScreen
+          tv={tv}
+          tvName={name}
+          state={state}
+          audio={audio}
+          favorites={list}
+          onOpenNumbers={() => navigation.openSheet('numbers')}
+          onOpenKeyboard={() => navigation.openSheet('keyboard')}
+          onOpenInputs={() => navigation.openSheet('inputs')}
+          onEditFavorites={editFavorites}
+          onAddFavorite={() => navigation.openPage('add-favorite')}
+          onOpenTvInfo={openTvInfo}
+        />
       )
     }
+    // The sheets of the remote live next to the tab, not inside it: Canali in Numeri shows the Canali
+    // tab right away while the sheet finishes its exit over it. One presence per sheet: one leaves while
+    // another enters.
     content = (
       <>
         {tab}
+        <SheetPresence>
+          {nav.sheet === 'numbers' && (
+            <NumbersSheet tv={tv} onClose={navigation.close} onOpenChannels={() => navigation.selectTab('channels')} />
+          )}
+        </SheetPresence>
+        <SheetPresence>{nav.sheet === 'keyboard' && <KeyboardSheet tv={tv} onClose={navigation.close} />}</SheetPresence>
+        <SheetPresence>{nav.sheet === 'inputs' && <InputsSheet tv={tv} onClose={navigation.close} />}</SheetPresence>
         <TabBar current={nav.tab} onSelect={navigation.selectTab} />
       </>
     )

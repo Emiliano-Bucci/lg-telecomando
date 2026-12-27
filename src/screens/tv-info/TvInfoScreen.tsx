@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ConnectionState, TvApi, TvInfo } from '../../tv/contract'
 import { Header } from '../../ui/layout/Header'
 import { Sheet } from '../../ui/layout/Sheet'
+import { SheetPresence } from '../../ui/layout/SheetPresence'
 import { STATE_LABEL } from '../remote/Header'
 import './tv-info.css'
 
@@ -100,24 +101,26 @@ export function TvInfoScreen({ tv, state, onBack, onForgotten }: Props) {
           Dimentica questa TV
         </button>
       </div>
-      {asking && (
-        <Sheet title={`Dimenticare ${name}?`} onClose={closeSheet}>
-          <p className="tvinfo-foglio-testo">
-            Per usarla di nuovo dovrai accettare la richiesta sulla TV. I preferiti vengono cancellati.
-          </p>
-          {failed && (
-            <p className="tvinfo-errore" role="alert">
-              Non è stato possibile dimenticare la TV. Riprova.
+      <SheetPresence>
+        {asking && (
+          <Sheet title={`Dimenticare ${name}?`} onClose={closeSheet}>
+            <p className="tvinfo-foglio-testo">
+              Per usarla di nuovo dovrai accettare la richiesta sulla TV. I preferiti vengono cancellati.
             </p>
-          )}
-          <button type="button" className="tvinfo-pri" disabled={forgetting} onClick={forget}>
-            Dimentica TV
-          </button>
-          <button type="button" className="tvinfo-sec" disabled={forgetting} onClick={closeSheet}>
-            Annulla
-          </button>
-        </Sheet>
-      )}
+            {failed && (
+              <p className="tvinfo-errore" role="alert">
+                Non è stato possibile dimenticare la TV. Riprova.
+              </p>
+            )}
+            <button type="button" className="tvinfo-pri" disabled={forgetting} onClick={forget}>
+              Dimentica TV
+            </button>
+            <button type="button" className="tvinfo-sec" disabled={forgetting} onClick={closeSheet}>
+              Annulla
+            </button>
+          </Sheet>
+        )}
+      </SheetPresence>
     </div>
   )
 }

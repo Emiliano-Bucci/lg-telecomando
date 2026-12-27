@@ -5,6 +5,7 @@ import { Toast } from '../../ui/feedback/Toast'
 import { Icon } from '../../ui/icons'
 import { ListRow } from '../../ui/layout/ListRow'
 import { Sheet } from '../../ui/layout/Sheet'
+import { useSheetPresence } from '../../ui/layout/SheetPresence'
 import './sheets.css'
 
 type Props = {
@@ -20,6 +21,9 @@ export function InputsSheet({ tv, onClose }: Props) {
   const [failure, setFailure] = useState<Failure | null>(null)
   const [switching, setSwitching] = useState(false)
   const alive = useRef(true)
+  const { present } = useSheetPresence()
+  /** Still open on screen: false once the exit started. */
+  const shown = useRef(present)
 
   useEffect(() => {
     alive.current = true
@@ -27,6 +31,10 @@ export function InputsSheet({ tv, onClose }: Props) {
       alive.current = false
     }
   }, [])
+
+  useEffect(() => {
+    shown.current = present
+  }, [present])
 
   const load = useCallback(() => {
     setFailure(null)
@@ -53,7 +61,8 @@ export function InputsSheet({ tv, onClose }: Props) {
       () => {
         if (!alive.current) return
         setSwitching(false)
-        onClose()
+        // Closed during the switch: the answer leaves alone whatever opened since.
+        if (shown.current) onClose()
       },
       () => {
         if (!alive.current) return
