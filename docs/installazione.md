@@ -2,11 +2,11 @@
 
 ## Installare sul telefono (Android 8 o successivo, arm64)
 
-1. Copia `apk/Telecomando-0.1.1.apk` sul telefono (Google Drive, cavo USB, un messaggio a te stesso).
+1. Copia `apk/Telecomando-0.1.2.apk` sul telefono (Google Drive, cavo USB, un messaggio a te stesso).
 2. Aprilo dal telefono. Android chiede di consentire l'installazione da quell'app: consenti e torna indietro.
 3. Tocca Installa. Se Play Protect avvisa che lo sviluppatore è sconosciuto, scegli di installare comunque: l'app non è sul Play Store.
 
-Con il cavo e il debug USB attivo: `. ./android-env.sh && adb install -r apk/Telecomando-0.1.1.apk`.
+Con il cavo e il debug USB attivo: `. ./android-env.sh && adb install -r apk/Telecomando-0.1.2.apk`.
 
 ## Aggiornare
 
