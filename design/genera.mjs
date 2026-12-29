@@ -17,10 +17,9 @@ att:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.1"/>',tvi:'<re
 const ic=(n,s=26,w=1.8,c='')=>`<svg class="${c}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`
 const gira=(s=34)=>`<svg class="gira" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="#2b2d31"/><path d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5" stroke="#f3f3f4"/></svg>`
 const APP={Netflix:['N','#9d2b2b'],'Disney+':['D','#2a4f8f'],YouTube:['Y','#b2402f'],'Prime Video':['P','#28708f'],RaiPlay:['R','#33559c'],'Mediaset Infinity':['M','#5b4a94'],DAZN:['D','#4b5550'],NOW:['N','#1f7a6d'],'Apple TV':['A','#5a5f63'],Spotify:['S','#2f7d46'],'Browser web':['W','#7a5a2a'],Galleria:['G','#8a4668']}
-// Loghi ufficiali (catalogo App Store); le app di sistema della TV hanno un'icona neutra
-const LOGO={Netflix:'netflix','Disney+':'disney',YouTube:'youtube','Prime Video':'prime-video',RaiPlay:'raiplay','Mediaset Infinity':'mediaset-infinity',DAZN:'dazn',NOW:'now','Apple TV':'apple-tv',Spotify:'spotify'}
+// Le app hanno l'iniziale colorata; quelle di sistema della TV un'icona neutra
 const NEUTRA={'Browser web':'web',Galleria:'foto'}
-const ai=n=>LOGO[n]?`<img class="ico" src="loghi/${LOGO[n]}.jpg" alt="">`:`<span class="ico neutra">${ic(NEUTRA[n],30,1.8)}</span>`
+const ai=n=>NEUTRA[n]?`<span class="ico neutra">${ic(NEUTRA[n],30,1.8)}</span>`:`<span class="ico iniziale" style="background:${APP[n][1]}">${APP[n][0]}</span>`
 const sis=`<div class="sis"><span>21:47</span><div><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20L1 8a16 16 0 0 1 22 0z"/></svg><svg width="22" height="16" viewBox="0 0 30 20"><rect x="1.5" y="3.5" width="24" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="4.5" y="6.5" width="13" height="7" fill="currentColor"/><path d="M28.5 8v4" stroke="currentColor" stroke-width="2.4"/></svg></div></div>`
 const gesto='<div class="gesto"><i></i></div>'
 const nav=q=>`<nav class="nav">${[['tele','Telecomando'],['app','App'],['canali','Canali']].map(([i,t])=>`<button class="${q===t?'qui':''}">${ic(i,26)}${t}</button>`).join('')}</nav>`
