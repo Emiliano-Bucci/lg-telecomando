@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const STATES = ['connecting', 'off', 'waking', 'unreachable']
+const STATES = ['connecting', 'off', 'waking', 'slow', 'unreachable']
 
 test('stati: niente si sposta da una schermata all’altra', async ({ page }) => {
   for (const viewport of [
@@ -9,13 +9,18 @@ test('stati: niente si sposta da una schermata all’altra', async ({ page }) =>
     { width: 360, height: 640 },
   ]) {
     await page.setViewportSize(viewport)
+    await page.clock.install()
     await page.goto('/?pagina=stati')
     await page.waitForFunction(() => 'stato' in window)
     await page.evaluate(() => document.fonts.ready)
     const places: unknown[] = []
     for (const state of STATES) {
       const at = `${state} at ${viewport.width}×${viewport.height}`
-      await page.evaluate((s) => (window as unknown as { stato: (s: string) => void }).stato(s), state)
+      await page.evaluate((s) => (window as unknown as { stato: (s: string) => void }).stato(s), state === 'slow' ? 'waking' : state)
+      if (state === 'slow') {
+        await page.clock.fastForward(11_000)
+        await expect(page.getByText(/staccale la corrente/)).toBeVisible()
+      }
       await expect(page.locator('.stato-tasti button').first()).toBeVisible()
       await page.waitForTimeout(300) // colour transition of the disc
       const colors = await page.locator('.disco').evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor])

@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { ConnectionState, TvMethod } from '../../tv/contract'
 import { createFakeTv, type FakeTv } from '../../tv/fake'
 import { StatusScreen } from './StatusScreen'
@@ -28,6 +28,8 @@ function setup(state: ConnectionState, live = false) {
   }
   return { tv, user, onSearch }
 }
+
+afterEach(() => vi.useRealTimers())
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
@@ -87,8 +89,8 @@ test('stati: accensione', async () => {
 test('stati: non raggiungibile', async () => {
   const { tv, user, onSearch } = setup('unreachable')
 
-  expect(screen.getByRole('heading', { name: 'La TV non risponde' })).toBeInTheDocument()
-  expect(screen.getByText(/controlla che il telefono sia sul wifi di casa/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Non trovo la TV in rete' })).toBeInTheDocument()
+  expect(screen.getByText(/controlla il wifi di TV e telefono o staccale la corrente/)).toBeInTheDocument()
 
   await user.click(button('Riprova'))
   await waitFor(() => expect(callsOf(tv, 'resume')).toHaveLength(1))
@@ -96,4 +98,52 @@ test('stati: non raggiungibile', async () => {
 
   await user.click(button('Cerca la TV'))
   expect(onSearch).toHaveBeenCalledTimes(1)
+})
+
+test('stati: cerca la tv in ogni stato non collegato', async () => {
+  for (const state of ['connecting', 'off', 'waking', 'unreachable'] as const) {
+    const tv = createFakeTv({ paired: true, state })
+    const onSearch = vi.fn()
+    const { unmount } = render(
+      <StatusScreen tv={tv} tvName="TV salotto" state={state} onOpenTvInfo={vi.fn()} onSearch={onSearch} />,
+    )
+    await userEvent.click(button('Cerca la TV'))
+    expect(onSearch, state).toHaveBeenCalledTimes(1)
+    unmount()
+  }
+})
+
+test('stati: accensione lenta', () => {
+  vi.useFakeTimers()
+  const tv = createFakeTv({ paired: true, state: 'waking' })
+  const view = (state: ConnectionState) => (
+    <StatusScreen tv={tv} tvName="TV salotto" state={state} onOpenTvInfo={vi.fn()} onSearch={vi.fn()} />
+  )
+  const { rerender } = render(view('waking'))
+  act(() => void vi.advanceTimersByTime(9_900))
+  expect(screen.getByText('Può volerci qualche secondo.')).toBeInTheDocument()
+
+  act(() => void vi.advanceTimersByTime(200))
+  expect(screen.getByRole('heading', { name: 'Accendo la TV' })).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent(/usa il telecomando LG.*staccale la corrente per 30 secondi/)
+  // Still trying: nothing was cancelled.
+  expect(callsOf(tv, 'cancelWake')).toEqual([])
+
+  // The next time it starts from the beginning.
+  rerender(view('unreachable'))
+  rerender(view('waking'))
+  expect(screen.getByText('Può volerci qualche secondo.')).toBeInTheDocument()
+})
+
+test('stati: accensione fallita con la tv in standby', async () => {
+  const { tv, user } = setup('waking', true)
+  act(() => tv.setState('off'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('La TV non si è accesa.')
+
+  // Cancelled by the user: nothing to say.
+  act(() => tv.setState('connecting'))
+  act(() => tv.setState('waking'))
+  await user.click(button('Annulla'))
+  expect(await screen.findByRole('heading', { name: 'La TV sembra spenta' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

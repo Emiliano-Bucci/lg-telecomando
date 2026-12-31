@@ -12,7 +12,7 @@ export const STATE_LABEL: Record<ConnectionState, string> = {
   reconnecting: 'Riconnessione',
   off: 'Spenta',
   waking: 'Accensione',
-  unreachable: 'Non raggiungibile',
+  unreachable: 'Non trovata',
 }
 
 const ledClass = (state: ConnectionState) =>

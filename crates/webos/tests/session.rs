@@ -189,8 +189,10 @@ async fn session_resume_reconnects_now() {
 }
 
 #[tokio::test]
-async fn session_gives_up_as_off_or_unreachable() {
-    for (mac, expected) in [(Some(MAC), Off), (None, Unreachable)] {
+async fn session_gives_up_as_unreachable() {
+    // A silent TV may be off, but also on and out of the network: the MAC
+    // being known says nothing about it.
+    for mac in [Some(MAC), None] {
         let sim = sim_with_key(false).await;
         let (session, mut events) = TvSession::start(config(&sim, mac, QUICK), no_wake());
         wait_for(&mut events, Connected).await;
@@ -198,10 +200,10 @@ async fn session_gives_up_as_off_or_unreachable() {
         sim.set_offline(true);
         let dropped = Instant::now();
         wait_for(&mut events, Reconnecting).await;
-        let seen = wait_for(&mut events, expected).await;
+        let seen = wait_for(&mut events, Unreachable).await;
         assert!(dropped.elapsed() >= QUICK.give_up, "gave up too early");
         assert!(!seen.contains(&Connected), "{seen:?}");
-        assert_eq!(session.state(), expected);
+        assert_eq!(session.state(), Unreachable);
         assert!(sim.main_connections() == 1);
     }
 
@@ -218,7 +220,7 @@ async fn session_gives_up_as_off_or_unreachable() {
         },
         no_wake(),
     );
-    wait_for(&mut events, Off).await;
+    wait_for(&mut events, Unreachable).await;
 }
 
 #[tokio::test]
@@ -241,7 +243,7 @@ async fn session_wakes_then_connects() {
         })
     };
     let (session, mut events) = TvSession::start(config(&sim, Some(MAC), QUICK), wake);
-    wait_for(&mut events, Off).await;
+    wait_for(&mut events, Unreachable).await;
     assert!(!session.wake_proven());
 
     session.wake().await.expect("packet sent");
@@ -254,7 +256,7 @@ async fn session_wakes_then_connects() {
 }
 
 #[tokio::test]
-async fn session_cancel_wake_returns_off() {
+async fn session_cancel_wake_returns_where_it_was() {
     let sim = sim_with_key(false).await;
     sim.set_offline(true);
     let slow_wake = SessionTimings {
@@ -263,19 +265,19 @@ async fn session_cancel_wake_returns_off() {
     };
     let (wake, macs) = recording_wake();
     let (session, mut events) = TvSession::start(config(&sim, Some(MAC), slow_wake), wake);
-    wait_for(&mut events, Off).await;
+    wait_for(&mut events, Unreachable).await;
 
     session.wake().await.expect("packet sent");
     assert_eq!(session.state(), Waking);
     assert_eq!(macs.lock().expect("macs").len(), 1);
     session.cancel_wake();
-    let seen = wait_for(&mut events, Off).await;
+    let seen = wait_for(&mut events, Unreachable).await;
     assert_eq!(seen, vec![Waking]);
 
     // No more attempts once cancelled.
     sim.set_offline(false);
     tokio::time::sleep(Duration::from_millis(200)).await;
-    assert_eq!(session.state(), Off);
+    assert_eq!(session.state(), Unreachable);
     assert_eq!(sim.main_connections(), 0);
     assert!(!session.wake_proven());
 }
@@ -286,7 +288,7 @@ async fn session_wake_timeout() {
     sim.set_offline(true);
     let (wake, _) = recording_wake();
     let (session, mut events) = TvSession::start(config(&sim, Some(MAC), QUICK), wake);
-    wait_for(&mut events, Off).await;
+    wait_for(&mut events, Unreachable).await;
 
     let started = Instant::now();
     session.wake().await.expect("packet sent");
@@ -465,9 +467,9 @@ async fn session_finds_a_tv_switched_on_elsewhere() {
         ..QUICK
     };
     let (session, mut events) = TvSession::start(config(&sim, Some(MAC), probing), no_wake());
-    wait_for(&mut events, Off).await;
+    wait_for(&mut events, Unreachable).await;
     tokio::time::sleep(Duration::from_millis(200)).await;
-    assert_eq!(session.state(), Off);
+    assert_eq!(session.state(), Unreachable);
 
     sim.set_offline(false);
     let seen = wait_for(&mut events, Connected).await;
@@ -500,7 +502,7 @@ async fn session_wakes_with_a_mac_learnt_later() {
     wait_for(&mut events, Connected).await;
     session.set_mac(MAC.to_owned());
     sim.set_offline(true);
-    wait_for(&mut events, Off).await;
+    wait_for(&mut events, Unreachable).await;
     session.wake().await.expect("packet sent");
     assert_eq!(*macs.lock().expect("macs"), vec![MAC.to_owned()]);
 }
@@ -539,4 +541,41 @@ async fn session_wakes_over_a_dead_socket() {
     let seen = wait_for(&mut events, Connected).await;
     assert_eq!(seen, vec![Off, Waking]);
     assert_eq!(session.state(), Connected);
+}
+
+#[tokio::test]
+async fn session_wake_timeout_in_standby_is_off() {
+    let sim = sim_with_key(false).await;
+    sim.set_power("Active Standby");
+    let (wake, _) = recording_wake();
+    let (session, mut events) = TvSession::start(config(&sim, Some(MAC), QUICK), wake);
+    wait_for(&mut events, Off).await;
+
+    // The TV answers but never switches on: it is in the network, asleep.
+    session.wake().await.expect("packet sent");
+    let seen = wait_for(&mut events, Off).await;
+    assert_eq!(seen, vec![Waking]);
+    assert!(!session.wake_proven());
+}
+
+#[tokio::test]
+async fn session_cancel_wake_after_power_off_is_off() {
+    let sim = sim_with_key(false).await;
+    let slow_wake = SessionTimings {
+        wake: Duration::from_secs(30),
+        ..QUICK
+    };
+    let (wake, _) = recording_wake();
+    let (session, mut events) = TvSession::start(config(&sim, Some(MAC), slow_wake), wake);
+    wait_for(&mut events, Connected).await;
+    session.power_off().await.expect("switched off");
+    wait_for(&mut events, Off).await;
+    sim.set_offline(true);
+
+    session.wake().await.expect("packet sent");
+    wait_for(&mut events, Waking).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    session.cancel_wake();
+    let seen = wait_for(&mut events, Off).await;
+    assert!(!seen.contains(&Unreachable), "{seen:?}");
 }

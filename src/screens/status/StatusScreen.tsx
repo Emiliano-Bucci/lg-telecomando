@@ -8,6 +8,9 @@ import './status.css'
 /** How long a notice stays on screen. */
 const NOTICE_MS = 5000
 
+/** Wait for the TV to switch on after which the screen says what else can be done. */
+const SLOW_WAKE_MS = 10_000
+
 type Props = {
   tv: TvApi
   tvName: string
@@ -29,7 +32,9 @@ const NO_MAC = 'Accendila questa volta con il telecomando LG: l’app imparerà 
  */
 export function StatusScreen({ tv, tvName, state, onOpenTvInfo, onSearch }: Props) {
   const [notice, setNotice] = useState<string | null>(null)
+  const [slowWake, setSlowWake] = useState(false)
   const mounted = useRef(true)
+  const cancelled = useRef(false)
 
   useEffect(() => {
     mounted.current = true
@@ -44,6 +49,23 @@ export function StatusScreen({ tv, tvName, state, onOpenTvInfo, onSearch }: Prop
     return () => clearTimeout(timer)
   }, [notice])
 
+  useEffect(() => {
+    if (state !== 'waking') return
+    cancelled.current = false
+    const timer = setTimeout(() => setSlowWake(true), SLOW_WAKE_MS)
+    return () => {
+      clearTimeout(timer)
+      setSlowWake(false)
+    }
+  }, [state])
+
+  // The wait ended by itself on a TV still in standby: without a word it would look like nothing happened.
+  const before = useRef(state)
+  useEffect(() => {
+    if (before.current === 'waking' && state === 'off' && !cancelled.current) setNotice(NOT_ON)
+    before.current = state
+  }, [state])
+
   const send = (command: () => Promise<void>, message: string) => {
     setNotice(null)
     command().catch((reason: unknown) => {
@@ -52,44 +74,46 @@ export function StatusScreen({ tv, tvName, state, onOpenTvInfo, onSearch }: Prop
   }
 
   const wake = () => send(() => tv.powerOn(), NOT_ON)
+  const cancelWake = () => {
+    cancelled.current = true
+    send(() => tv.cancelWake(), 'Non riesco a interrompere l’accensione.')
+  }
   const resume = () => send(() => tv.resume(), 'Non riesco a collegarmi alla TV.')
 
   let title: string
   let text: string
-  let keys: ReactNode
+  let key: ReactNode
   if (state === 'off') {
     title = 'La TV sembra spenta'
     text = 'Tocca il pulsante per accenderla. Se la accendi in un altro modo, mi collego da solo.'
-    keys = (
+    key = (
       <button type="button" onClick={resume}>
         Riprova a collegarti
       </button>
     )
   } else if (state === 'waking') {
     title = 'Accendo la TV'
-    text = 'Può volerci qualche secondo.'
-    keys = (
-      <button type="button" onClick={() => send(() => tv.cancelWake(), 'Non riesco a interrompere l’accensione.')}>
+    text = slowWake
+      ? 'Ci provo ancora. Intanto usa il telecomando LG. Se è già accesa, staccale la corrente per 30 secondi.'
+      : 'Può volerci qualche secondo.'
+    key = (
+      <button type="button" onClick={cancelWake}>
         Annulla
       </button>
     )
   } else if (state === 'unreachable') {
-    title = 'La TV non risponde'
-    text = 'Tocca il pulsante per accenderla. Se è già accesa, controlla che il telefono sia sul wifi di casa.'
-    keys = (
-      <>
-        <button type="button" onClick={resume}>
-          Riprova
-        </button>
-        <button type="button" onClick={onSearch}>
-          Cerca la TV
-        </button>
-      </>
+    title = 'Non trovo la TV in rete'
+    text =
+      'Se è spenta, tocca il pulsante. Se è accesa, controlla il wifi di TV e telefono o staccale la corrente per 30 secondi.'
+    key = (
+      <button type="button" onClick={resume}>
+        Riprova
+      </button>
     )
   } else {
     title = 'Mi collego alla TV'
     text = 'Un momento.'
-    keys = (
+    key = (
       <button type="button" onClick={wake}>
         Accendi la TV
       </button>
@@ -123,7 +147,12 @@ export function StatusScreen({ tv, tvName, state, onOpenTvInfo, onSearch }: Prop
             <p>{text}</p>
           </div>
         </div>
-        <div className="stato-tasti">{keys}</div>
+        <div className="stato-tasti">
+          {key}
+          <button type="button" onClick={onSearch}>
+            Cerca la TV
+          </button>
+        </div>
       </div>
       {notice && <Toast message={notice} />}
     </div>

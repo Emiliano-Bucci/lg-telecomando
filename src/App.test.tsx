@@ -211,12 +211,12 @@ test('app montata: una schermata per ogni stato', async () => {
   expect(screen.queryByRole('heading', { name: 'La TV sembra spenta' })).not.toBeInTheDocument()
 
   setState(tv, 'unreachable')
-  expect(await screen.findByRole('heading', { name: 'La TV non risponde' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Non trovo la TV in rete' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Accendo la TV' })).not.toBeInTheDocument()
 
   setState(tv, 'connected')
   await remoteShown()
-  expect(screen.queryByRole('heading', { name: 'La TV non risponde' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Non trovo la TV in rete' })).not.toBeInTheDocument()
 
   // The TV was forgotten: back to the pairing.
   setState(tv, 'unpaired')
@@ -372,7 +372,7 @@ test('app montata: cerca la tv da non raggiungibile', async () => {
   const tv = createFakeTv({ paired: true, state: 'unreachable', favorites: [SPOTIFY] })
   const { container } = mount(tv)
 
-  expect(await screen.findByRole('heading', { name: 'La TV non risponde' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Non trovo la TV in rete' })).toBeInTheDocument()
 
   // Cerca la TV opens the pairing; the phone's back returns to the screen before.
   await user.click(screen.getByRole('button', { name: 'Cerca la TV' }))
@@ -380,7 +380,7 @@ test('app montata: cerca la tv da non raggiungibile', async () => {
   act(() => {
     window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
   })
-  expect(await screen.findByRole('heading', { name: 'La TV non risponde' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Non trovo la TV in rete' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: PAIRING_HEADING })).not.toBeInTheDocument()
   expect(callsOf(tv, 'pairWith')).toEqual([])
 

@@ -556,7 +556,7 @@ pub async fn text_focus(bridge: State<'_, Bridge>) -> CmdResult<Option<bool>> {
 }
 
 /// Sends Wake-on-LAN; the session reports `waking` and then `connected`
-/// (saved as a proven wake) or `unreachable`.
+/// (saved as a proven wake), `unreachable` or, for a TV still in standby, `off`.
 #[tauri::command]
 pub async fn power_on(bridge: State<'_, Bridge>) -> CmdResult<()> {
     let session = bridge.session()?;

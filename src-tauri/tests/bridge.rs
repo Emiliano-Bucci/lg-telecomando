@@ -555,7 +555,7 @@ fn emits_contract_events() {
 
     sim.set_offline(true);
     tv.wait_state("reconnecting");
-    tv.wait_state("off");
+    tv.wait_state("unreachable");
 
     for (name, payload) in tv.events() {
         if name == STATE_EVENT {
@@ -619,7 +619,7 @@ fn store_keeps_wake_proven() {
     assert_eq!(tv.ok("info", json!({}))["wakeProven"], json!(false));
 
     sim.set_offline(true);
-    tv.wait_state("off");
+    tv.wait_state("unreachable");
     assert_eq!(tv.ok("power_on", json!({})), Value::Null);
     tv.wait_state("waking");
     tv.wait_ready();

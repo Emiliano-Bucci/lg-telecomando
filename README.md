@@ -19,7 +19,7 @@ The interface is in Italian.
 
 ## Status
 
-A personal project, version 0.1.2, for Android 8 or later on arm64. There is no published build. LG does not document this protocol for other apps, so some features may not work on every model. What is known about it is in [docs/protocollo-webos.md](docs/protocollo-webos.md) (in Italian).
+A personal project, version 0.1.3, for Android 8 or later on arm64. There is no published build. LG does not document this protocol for other apps, so some features may not work on every model. What is known about it is in [docs/protocollo-webos.md](docs/protocollo-webos.md) (in Italian).
 
 ## Try it without a TV
 

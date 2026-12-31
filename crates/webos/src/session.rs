@@ -3,7 +3,8 @@
 //! A background task connects with the saved key, follows volume and mute,
 //! and when the socket drops goes to `reconnecting` and tries again, with a
 //! pause between attempts, until the TV answers or the give-up time passes
-//! (`off` when the MAC is known, `unreachable` otherwise). An open socket is
+//! (`unreachable`: a silent TV may be off, but also on and out of the network;
+//! `off` is only for a TV that said so or that the app switched off). An open socket is
 //! not enough to be `connected`: a TV in standby may keep answering, so its
 //! power state decides between `connected` and `off`. While the TV looks off
 //! the task checks silently, now and then, if it is back. Commands are only
@@ -32,7 +33,7 @@ use crate::wol;
 pub struct SessionTimings {
     /// Pause between two failed connection attempts.
     pub retry: Duration,
-    /// Silence after which the TV counts as off (or unreachable).
+    /// Silence after which the TV counts as unreachable.
     pub give_up: Duration,
     /// Time the TV has to answer after the Wake-on-LAN packet.
     pub wake: Duration,
@@ -187,6 +188,7 @@ impl TvSession {
             timings: config.timings,
             wake,
             packets: None,
+            before_wake: ConnectionState::Unreachable,
         };
         let task = tokio::spawn(driver.run()).abort_handle();
         let session = TvSession {
@@ -272,7 +274,8 @@ impl TvSession {
         answer.await.unwrap_or(Err(Error::Closed))
     }
 
-    /// Stops waiting for the TV to switch on: back to `off`.
+    /// Stops waiting for the TV to switch on: back to `off` or `unreachable`,
+    /// as it was before.
     pub fn cancel_wake(&self) {
         let _ = self.control.send(Control::CancelWake);
     }
@@ -346,6 +349,8 @@ struct Driver {
     timings: SessionTimings,
     wake: WakeFn,
     packets: Option<Packets>,
+    /// Where a cancelled wake goes back to: `off` or `unreachable`.
+    before_wake: ConnectionState,
 }
 
 impl Driver {
@@ -392,8 +397,6 @@ impl Driver {
     fn gave_up(&self, attempts: &Attempts) -> ConnectionState {
         if attempts.silent() {
             attempts.label
-        } else if !attempts.waking && lock(&self.shared.mac).is_some() {
-            ConnectionState::Off
         } else {
             ConnectionState::Unreachable
         }
@@ -413,6 +416,10 @@ impl Driver {
             }
         });
         self.packets = Some(Packets(task.abort_handle()));
+        self.before_wake = match self.shared.state() {
+            ConnectionState::Off => ConnectionState::Off,
+            _ => ConnectionState::Unreachable,
+        };
         self.shared.set(ConnectionState::Waking);
         Ok(Instant::now() + self.timings.wake)
     }
@@ -466,7 +473,7 @@ impl Driver {
             }
             Some(Control::CancelWake) => {
                 if attempts.waking {
-                    self.shared.set(ConnectionState::Off);
+                    self.shared.set(self.before_wake);
                     return Some(Phase::Idle { probe: true });
                 }
             }
@@ -667,9 +674,10 @@ impl Driver {
                     Err(_) => {}
                 },
                 _ = sleep_until(waking.unwrap_or_else(Instant::now)), if waking.is_some() => {
+                    // It still answers: in standby, not out of the network.
                     link.waking = None;
                     self.packets = None;
-                    self.shared.set(ConnectionState::Unreachable);
+                    self.shared.set(ConnectionState::Off);
                 }
                 _ = sleep_until(check) => {
                     if !answers(&link.client).await {
